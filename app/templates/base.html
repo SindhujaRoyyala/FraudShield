@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="theme-color" content="{% block theme_color %}#F5F3EC{% endblock %}">
+  <meta name="description" content="FraudShield — real-time bank transaction fraud detection and prevention with Apache Kafka, a Random Forest model and OTP verification.">
+  <title>{% block title %}FraudShield{% endblock %} · FraudShield</title>
+  <link rel="icon" href="{{ url_for('static', filename='images/favicon.svg') }}" type="image/svg+xml">
+  <link rel="preload" href="{{ url_for('static', filename='vendor/fonts/inter-tight.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v='20261015') }}">
+  <script src="{{ url_for('static', filename='js/boot.js') }}"></script>
+</head>
+<body class="{% block body_class %}{% endblock %}" data-page="{% block page_id %}{% endblock %}" data-currency="{{ currency }}"
+      data-role="{{ 'admin' if current_user.is_authenticated and current_user.is_admin else 'customer' if current_user.is_authenticated else 'guest' }}">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-forest-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white">Skip to content</a>
+
+  {% block layout %}{% endblock %}
+
+  <div class="toast-stack" id="toast-stack" role="status" aria-live="polite"></div>
+  <script type="application/json" id="flash-data">{{ get_flashed_messages(with_categories=true)|tojson }}</script>
+
+  {% from "components/ui.html" import modal %}
+  {% call modal('confirm-modal', 'Are you sure?') %}
+    <div class="modal-body"><p class="text-sm leading-6 text-ink-muted" data-confirm-text></p></div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+      <button type="button" class="btn btn-danger" data-confirm-accept>Confirm</button>
+    </div>
+  {% endcall %}
+
+  <script src="{{ url_for('static', filename='vendor/gsap.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='vendor/ScrollTrigger.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='vendor/lenis.min.js') }}" defer></script>
+  {% block vendor_scripts %}{% endblock %}
+  <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

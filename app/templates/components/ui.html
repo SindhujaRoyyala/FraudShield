@@ -1,0 +1,103 @@
+{% from "components/icons.html" import icon %}
+
+{# ---------------------------------------------------------------- status #}
+{% set STATUS = {
+  'approved': ('badge-good', 'Approved', 'check'),
+  'pending_otp': ('badge-warn', 'Awaiting OTP', 'clock'),
+  'blocked': ('badge-bad', 'Blocked', 'ban'),
+  'failed': ('badge-neutral', 'Failed', 'x'),
+  'queued': ('badge-info', 'Queued', 'layers')
+} %}
+{% macro status_badge(status) -%}
+  {% set s = STATUS.get(status, ('badge-neutral', status|titleize, 'info')) %}
+  <span class="badge {{ s[0] }}">{{ icon(s[2], 'h-3 w-3') }}{{ s[1] }}</span>
+{%- endmacro %}
+
+{% macro prediction_badge(prediction) -%}
+  {% if prediction == 'suspicious' %}<span class="badge badge-warn">{{ icon('alert', 'h-3 w-3') }}Suspicious</span>
+  {% elif prediction == 'non_fraud' %}<span class="badge badge-outline">{{ icon('check', 'h-3 w-3') }}Non-fraud</span>
+  {% else %}<span class="badge badge-neutral">Not scored</span>{% endif %}
+{%- endmacro %}
+
+{% macro risk_meter(probability, threshold=None) -%}
+  {% if probability is none %}<span class="text-ink-faint">—</span>{% else %}
+  {% set flagged = threshold is not none and probability >= threshold %}
+  <span class="inline-flex items-center gap-2" title="Fraud probability {{ probability|percent }}{% if threshold is not none %} · threshold {{ threshold|percent(0) }}{% endif %}">
+    <span class="meter !w-14"><span class="{{ '!bg-warn' if flagged else '!bg-forest-500' }}" style="width: {{ (probability * 100)|round(1) }}%"></span></span>
+    <span class="num text-[0.8125rem] {{ 'font-semibold text-warn' if flagged else 'text-ink-muted' }}">{{ probability|percent }}</span>
+  </span>{% endif %}
+{%- endmacro %}
+
+{# ----------------------------------------------------------------- forms #}
+{% macro field_error(errors, name) -%}
+  <p class="field-error" data-error-for="{{ name }}" {% if not errors.get(name) %}hidden{% endif %}>{{ icon('alert', 'mt-0.5 h-3.5 w-3.5 shrink-0') }}<span>{{ errors.get(name, '') }}</span></p>
+{%- endmacro %}
+
+{% macro js_error(name) -%}
+  <p class="field-error" data-error-for="{{ name }}" hidden>{{ icon('alert', 'mt-0.5 h-3.5 w-3.5 shrink-0') }}<span></span></p>
+{%- endmacro %}
+
+{# ----------------------------------------------------------------- empty #}
+{% macro empty(icon_name, title, text) -%}
+  <div class="empty">
+    <div class="empty-icon">{{ icon(icon_name, 'h-5 w-5') }}</div>
+    <h3>{{ title }}</h3>
+    <p>{{ text }}</p>
+    {% if caller %}<div class="mt-5">{{ caller() }}</div>{% endif %}
+  </div>
+{%- endmacro %}
+
+{# ------------------------------------------------------------ pagination #}
+{% macro pagination(page, endpoint) -%}
+  {% set args = request.args.to_dict() %}
+  {% if page.pages > 1 %}
+  <nav class="flex flex-col items-center justify-between gap-3 border-t border-line px-5 py-4 sm:flex-row sm:px-6" aria-label="Pagination">
+    <p class="caption">Showing <span class="font-semibold text-ink">{{ page.first }}–{{ page.last }}</span> of <span class="font-semibold text-ink">{{ page.total }}</span></p>
+    <div class="pagination">
+      {% set _ = args.update({'page': page.prev_num or 1}) %}
+      <a class="page-link {{ '' if page.has_prev else 'is-disabled' }}" href="{{ url_for(endpoint, **args) }}" aria-label="Previous page">{{ icon('chevron-left') }}</a>
+      {% for number in page.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=1) %}
+        {% if number %}
+          {% set _ = args.update({'page': number}) %}
+          <a class="page-link {{ 'is-current' if number == page.page else '' }}" href="{{ url_for(endpoint, **args) }}" {% if number == page.page %}aria-current="page"{% endif %}>{{ number }}</a>
+        {% else %}<span class="px-1 text-ink-faint">…</span>{% endif %}
+      {% endfor %}
+      {% set _ = args.update({'page': page.next_num or page.pages}) %}
+      <a class="page-link {{ '' if page.has_next else 'is-disabled' }}" href="{{ url_for(endpoint, **args) }}" aria-label="Next page">{{ icon('chevron-right') }}</a>
+    </div>
+  </nav>
+  {% endif %}
+{%- endmacro %}
+
+{# ---------------------------------------------------------------- avatar #}
+{% macro avatar(name, cls='h-9 w-9 text-xs') -%}
+  {% set parts = name.split() %}
+  <span class="inline-flex shrink-0 items-center justify-center rounded-full bg-forest-100 font-semibold text-forest-700 {{ cls }}" aria-hidden="true">{{ (parts[0][0] ~ (parts[1][0] if parts|length > 1 else ''))|upper }}</span>
+{%- endmacro %}
+
+{# ----------------------------------------------------- transaction pieces #}
+{% set TYPE_ICON = {'transfer': 'send', 'bill_payment': 'file', 'merchant_payment': 'wallet', 'cash_withdrawal': 'download'} %}
+{% macro txn_icon(txn) -%}
+  <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{ 'bg-bad-soft text-bad' if txn.status == 'blocked' else 'bg-warn-soft text-warn' if txn.status == 'pending_otp' else 'bg-sunken text-ink-soft' }}">{{ icon(TYPE_ICON.get(txn.txn_type, 'send'), 'h-[1.125rem] w-[1.125rem]') }}</span>
+{%- endmacro %}
+
+{% macro local_time(value, mode='datetime') -%}
+  {% if value %}<time datetime="{{ value.isoformat() }}Z" data-local="{{ mode }}">{{ value.strftime('%d %b %Y, %H:%M') }} UTC</time>{% else %}—{% endif %}
+{%- endmacro %}
+
+{# ------------------------------------------------- shared confirm dialog #}
+{% macro modal(id, title, description='') -%}
+  <div class="modal" id="{{ id }}" role="dialog" aria-modal="true" aria-labelledby="{{ id }}-title" hidden>
+    <div class="modal-backdrop" data-modal-close></div>
+    <div class="modal-panel" data-lenis-prevent>
+      <div class="modal-head">
+        <div>
+          <h2 class="font-display text-2xl leading-tight" id="{{ id }}-title">{{ title }}</h2>
+          {% if description %}<p class="caption mt-1">{{ description }}</p>{% endif %}
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon -mr-2 -mt-1" data-modal-close aria-label="Close">{{ icon('x') }}</button>
+      </div>
+      {{ caller() }}
+    </div>
+  </div>
+{%- endmacro %}

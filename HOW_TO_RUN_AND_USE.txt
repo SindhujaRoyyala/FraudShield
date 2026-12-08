@@ -1,0 +1,350 @@
+==============================================================================
+ FRAUDSHIELD
+ Intelligent Bank Transaction Fraud Detection and Prevention System
+ Batch D1, Dept. of CSE
+==============================================================================
+
+This file explains:
+   PART 1 - How to run the project
+   PART 2 - How to use the project (customer and admin)
+   PART 3 - Which model is used in the project
+   PART 4 - Common problems and fixes
+
+
+==============================================================================
+ PART 1 - HOW TO RUN THE PROJECT
+==============================================================================
+
+1.1  What you need
+------------------
+   - Python 3.10 or newer (the project was built on Python 3.11)
+   - Windows, macOS or Linux
+   - Apache Kafka (needs Java 17 or newer) - REQUIRED, see section 1.4
+   - Optional: Node.js 18+ (only needed if you change the page styles)
+
+
+1.2  First-time setup (do this only once)
+-----------------------------------------
+Open a terminal (PowerShell or Command Prompt) and go to the project folder:
+
+   cd D:\vaishanavi\CSE-D\CSE-D-D1\fraudshield
+
+Install the Python libraries:
+
+   pip install -r requirements.txt
+
+Run the setup command:
+
+   python manage.py setup
+
+The setup command does three things:
+   - creates the .env file with a secret key and the login passwords
+   - creates the SQLite database (instance\fraudshield.db) with one admin,
+     one demo customer and 8 simulated customers
+   - generates the training dataset and trains the Random Forest model
+
+NOTE: On this computer the setup is already done (the .env file, the database
+and the trained model already exist). You can go straight to step 1.3.
+
+
+1.3  Start the application
+--------------------------
+   python run.py
+
+Then open this address in a browser:
+
+   http://127.0.0.1:5000
+
+To stop the application press Ctrl + C in the terminal.
+
+
+1.4  Running with Apache Kafka (required)
+----------------------------------------------------------------------------
+The project streams every transaction through Apache Kafka and will not start
+without a reachable broker. There is no in-process fallback queue.
+
+   1. Install Java 17 or newer.
+   2. Download Apache Kafka from https://kafka.apache.org/downloads and
+      extract it (keep the folder path short, for example C:\kafka).
+   3. Open a terminal inside the Kafka folder and run these commands:
+
+         bin\windows\kafka-storage.bat random-uuid
+
+         bin\windows\kafka-storage.bat format --standalone -t <uuid-from-above> -c config\kraft\server.properties
+
+         bin\windows\kafka-server-start.bat config\kraft\server.properties
+
+      (replace <uuid-from-above> with the text printed by the first command)
+   4. Leave that terminal open. Wait about 15 seconds.
+   5. In a second terminal start the project:   python run.py
+
+IMPORTANT: Start Kafka BEFORE starting the project. The app exits with a clear
+message if the broker is unreachable.
+
+Kafka settings are in the .env file:
+   KAFKA_BOOTSTRAP_SERVERS=localhost:9092
+   TOPIC_TRANSACTIONS=bank.transactions
+   TOPIC_DECISIONS=bank.decisions
+
+
+1.5  Login details
+------------------
+   Admin    : admin@fraudshield.local
+   Customer : customer@fraudshield.local
+
+The passwords are in the .env file inside the project folder. Open .env with
+Notepad and look for these two lines:
+
+   ADMIN_PASSWORD=...
+   DEMO_PASSWORD=...
+
+You can also create your own customer account from the "Register" page.
+
+
+1.6  Other useful commands
+--------------------------
+   python manage.py train                     retrain the model on new synthetic data
+   python manage.py train --rows 80000 --fraud-rate 0.05
+   python manage.py create-admin EMAIL        create another admin account
+   python manage.py reset-db --yes            delete all data and set up again
+                                              (stop the application first)
+   python -m pytest tests -q                  run the 34 automatic tests
+
+
+==============================================================================
+ PART 2 - HOW TO USE THE PROJECT
+==============================================================================
+
+2.1  How the system works
+-------------------------
+   Customer sends money
+        |
+        v
+   Apache Kafka (transaction stream)
+        |
+        v
+   Random Forest model gives a fraud score
+        |
+        +-- Score is low  (Non-Fraud)  --> Approved automatically --> Completed
+        |
+        +-- Score is high (Suspicious) --> Fraud alert to the customer
+                                           --> Transaction is paused
+                                           --> OTP is sent
+                                                |
+                                                +-- Correct OTP   --> Approved
+                                                +-- Wrong OTP x 3 --> Blocked
+                                                +-- OTP expired   --> Blocked
+
+   Every transaction, its prediction and its OTP status are saved in SQLite.
+
+
+2.2  Customer side (the simulated banking application)
+------------------------------------------------------
+Sign in with the customer account. The pages are:
+
+   Dashboard      - balance and recent transactions
+   Send money     - make a payment and watch it move through the system live
+   Beneficiaries  - add, edit or delete the people you pay
+   Transactions   - full history with search and filters; click one for details
+   Alerts         - fraud alerts, OTP messages, approved / blocked messages
+   Profile        - change details or password, see trusted devices
+
+A) A normal payment (approved automatically)
+   1. Go to "Send money".
+   2. Choose a saved beneficiary.
+   3. Enter a small amount and submit.
+   4. The tracker shows: Submitted -> Streamed -> Scored -> Approved.
+
+B) A suspicious payment (fraud alert + OTP)
+   1. Go to "Beneficiaries" and add a NEW beneficiary.
+   2. Go to "Send money", choose that new beneficiary.
+   3. Enter a large amount (most of the balance) and choose a different city.
+   4. The system shows a fraud alert, pauses the payment and asks for an OTP.
+   5. The OTP is shown in the "secure inbox" panel (this is a simulated SMS)
+      and also on the "Alerts" page.
+   6. Type the correct OTP -> the payment is approved and completed.
+
+C) A blocked payment
+   1. Repeat steps 1 to 4 of (B) with another new beneficiary.
+   2. Type a wrong OTP 3 times, OR wait 2 minutes for the OTP to expire,
+      OR click "This wasn't me".
+   3. The payment is blocked. No money leaves the account.
+
+OTP rules: 6 digits, valid for 120 seconds, maximum 3 attempts.
+
+
+2.3  Admin side (the fraud monitoring console)
+----------------------------------------------
+Sign in with the admin account. The pages are:
+
+   Overview      - total transactions, approved / blocked counts, charts,
+                   risk distribution, live feed and activity log
+   Transactions  - every transaction with search and filters, CSV export,
+                   detail page showing the values given to the model;
+                   the admin can block a paused payment
+   Live stream   - shows whether Kafka is connected, the topics, and the
+                   STREAM SIMULATOR. Click "Start simulation" to send many
+                   test transactions automatically and watch the decisions
+   Fraud model   - accuracy, precision, recall, F1, confusion matrix,
+                   feature importance; train a new model; upload your own
+                   dataset (CSV); activate or delete trained models
+   Users         - create, activate / deactivate or delete users
+   Reports       - generate PDF or CSV reports for any period and download
+
+
+2.4  Five-minute demo for the evaluation
+----------------------------------------
+   1. Sign in as the customer. Send a small amount to a saved beneficiary.
+      Result: approved automatically.
+   2. Add a new beneficiary, send a large amount from another city.
+      Result: fraud alert -> paused -> OTP. Enter the correct OTP -> approved.
+   3. Do it again with another new beneficiary and enter a wrong OTP 3 times.
+      Result: blocked.
+   4. Sign out. Sign in as the admin.
+   5. Open "Live stream" and click "Start simulation".
+   6. Show "Overview", "Fraud model" and "Reports".
+
+
+==============================================================================
+ PART 3 - MODEL USED IN THE PROJECT
+==============================================================================
+
+3.1  The model
+--------------
+Only ONE machine learning model is used to detect fraud:
+
+   RANDOM FOREST CLASSIFIER  (from the scikit-learn library)
+
+A Random Forest is a group of many decision trees. Each tree gives its own
+answer and the forest combines them into one fraud probability (0 to 1).
+
+   Settings used:
+      Number of trees (n_estimators)   : 200
+      Maximum tree depth (max_depth)   : 18
+      Minimum samples per leaf         : 2
+      Features tried at each split     : sqrt
+      Random seed                      : 123
+
+The trained model is saved as a file in instance\models\ (a .joblib file).
+
+
+3.2  Supporting techniques used with the model
+----------------------------------------------
+These are not separate prediction models. They prepare the data for the
+Random Forest:
+
+   MinMax Scaler  - brings all input values into the range 0 to 1
+   SMOTE-ENN      - balances the data, because fraud cases are very few
+                    (ratio 0.3, applied only on the training part)
+   Threshold selection - the cut-off score is chosen on the validation part
+                    to give the best F1 score (with precision at least 0.20)
+
+Decision rule:
+   fraud probability >= threshold  ->  Suspicious (alert + OTP)
+   fraud probability <  threshold  ->  Non-Fraud  (approved automatically)
+
+The threshold of the current model is 0.60.
+
+
+3.3  Inputs given to the model (13 transaction features)
+--------------------------------------------------------
+    1. Transaction amount
+    2. Amount compared with the customer's usual amount
+    3. Share of the account balance being used
+    4. Number of transactions in the last 1 hour
+    5. Number of transactions in the last 24 hours
+    6. Minutes since the last transaction
+    7. Age of the account in days
+    8. Hour of the day (also marks late-night transactions)
+    9. New beneficiary (yes / no)
+   10. Unrecognised device (yes / no)
+   11. Location mismatch - city differs from the home city (yes / no)
+   12. Channel (mobile, web, ATM, POS)
+   13. Transaction type (transfer, bill payment, merchant payment,
+       cash withdrawal)
+
+After encoding, these 13 inputs become 21 columns for the model.
+
+Most important features in the current model:
+   Share of balance used        33.8 %
+   New beneficiary              14.3 %
+   Amount vs. usual             11.1 %
+   Transactions in last hour     8.9 %
+   Unrecognised device           8.3 %
+
+
+3.4  Training data
+------------------
+   Dataset : 60,000 SYNTHETIC bank transactions generated by the project
+             (app\services\dataset.py), 5 % of them fraud
+   Split   : 70 % training (42,000) / 15 % validation (9,000) / 15 % test (9,000)
+
+IMPORTANT: The data is synthetic (computer generated), not real bank data.
+The results below are measured on this synthetic data only and are not
+real-world performance figures.
+
+
+3.5  Results of the current model (on the 9,000 test transactions)
+------------------------------------------------------------------
+   Accuracy   : 98.66 %
+   Precision  : 89.26 %
+   Recall     : 83.11 %
+   F1-score   : 86.08 %
+   PR-AUC     : 85.59 %
+   ROC-AUC    : 93.16 %
+
+   Confusion matrix:
+      Non-fraud correctly approved  (TN) : 8,505
+      Non-fraud wrongly flagged     (FP) :    45
+      Fraud missed                  (FN) :    76
+      Fraud correctly caught        (TP) :   374
+
+These numbers can also be seen on the Admin -> "Fraud model" page. They will
+change if the model is trained again.
+
+
+3.6  Models from the base paper that are NOT used
+-------------------------------------------------
+The base paper (existing system) uses GraphSAGE / GNN embeddings with ANN,
+Random Forest and Gradient Boosting. This project uses only the Random Forest
+on tabular transaction features. GraphSAGE, ANN and Gradient Boosting are not
+implemented here.
+
+
+3.7  Technologies used
+----------------------
+   Programming language : Python 3.11
+   Machine learning     : scikit-learn, imbalanced-learn, pandas, NumPy
+   Real-time streaming  : Apache Kafka (kafka-python) - required
+   Backend              : Flask
+   Frontend             : HTML (Jinja templates), Tailwind CSS, JavaScript
+   Database             : SQLite
+   Security             : OTP verification, hashed passwords, CSRF protection
+   Charts and reports   : Chart.js, ReportLab (PDF)
+
+
+==============================================================================
+ PART 4 - COMMON PROBLEMS AND FIXES
+==============================================================================
+
+   Problem : "SECRET_KEY is not set"
+   Fix     : Run   python manage.py setup
+
+   Problem : The app exits with "Apache Kafka is required"
+   Fix     : Kafka was not running when the project started. Start Kafka,
+             wait 15 seconds, then run   python run.py
+
+   Problem : "No active fraud model"
+   Fix     : Run   python manage.py train
+
+   Problem : Forgot the password
+   Fix     : Open the .env file, or run   python manage.py reset-db --yes
+
+   Problem : Port 5000 is already in use
+   Fix     : Add   PORT=5001   in the .env file and open http://127.0.0.1:5001
+
+   Problem : Every payment is getting flagged while testing
+   Fix     : Many payments within a few minutes look like an attack to the
+             model. Wait some time, or run   python manage.py reset-db --yes
+
+==============================================================================

@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/brand.html" import logo %}
+{% from "components/ui.html" import avatar %}
+
+{% set is_admin = current_user.is_admin %}
+{% if is_admin %}
+  {% set nav = [
+    ('admin.overview', 'Overview', 'chart', ['admin.overview']),
+    ('admin.transactions', 'Transactions', 'list', ['admin.transactions', 'admin.transaction_detail']),
+    ('admin.stream', 'Live stream', 'activity', ['admin.stream']),
+    ('admin.model', 'Fraud model', 'cpu', ['admin.model']),
+    ('admin.users', 'Users', 'users', ['admin.users']),
+    ('admin.reports', 'Reports', 'file', ['admin.reports'])
+  ] %}
+{% else %}
+  {% set nav = [
+    ('customer.dashboard', 'Overview', 'home', ['customer.dashboard']),
+    ('customer.send', 'Send money', 'send', ['customer.send']),
+    ('customer.transactions', 'Transactions', 'list', ['customer.transactions', 'customer.transaction_detail']),
+    ('customer.notifications', 'Alerts', 'bell', ['customer.notifications']),
+    ('customer.beneficiaries', 'Beneficiaries', 'users', ['customer.beneficiaries']),
+    ('customer.profile', 'Profile & security', 'user', ['customer.profile'])
+  ] %}
+{% endif %}
+
+{% block body_class %}min-h-screen{% endblock %}
+
+{% block layout %}
+<div class="fixed inset-0 z-40 hidden bg-forest-950/50 backdrop-blur-[2px] lg:hidden" data-drawer-backdrop></div>
+
+<aside class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col bg-forest-900 text-white transition-transform duration-300 ease-out lg:translate-x-0" data-drawer aria-label="Sidebar">
+  <div class="flex h-16 items-center justify-between px-5">
+    {{ logo(dark=true, href=url_for('main.home')) }}
+    <button type="button" class="btn btn-on-dark btn-icon h-8 w-8 lg:hidden" data-drawer-close aria-label="Close menu">{{ icon('x') }}</button>
+  </div>
+  <p class="eyebrow px-6 pb-2 pt-4 !text-white/35">{{ 'Fraud operations' if is_admin else 'Banking' }}</p>
+  <nav class="flex-1 space-y-1 overflow-y-auto px-3" data-lenis-prevent aria-label="Main">
+    {% for endpoint, label, icon_name, active_on in nav %}
+    <a href="{{ url_for(endpoint) }}" class="side-link {{ 'is-active' if request.endpoint in active_on }}" {% if request.endpoint in active_on %}aria-current="page"{% endif %}>
+      {{ icon(icon_name) }}<span class="flex-1">{{ label }}</span>
+      {% if endpoint == 'customer.notifications' %}<span class="rounded-full bg-lime px-1.5 text-[0.6875rem] font-bold leading-5 text-forest-900" data-unread-badge {% if not unread_notifications %}hidden{% endif %}>{{ unread_notifications }}</span>{% endif %}
+    </a>
+    {% endfor %}
+    <a href="{{ url_for('main.research_page') }}" class="side-link">{{ icon('book') }}<span class="flex-1">Research basis</span>{{ icon('arrow-up-right', 'h-3.5 w-3.5 opacity-50') }}</a>
+  </nav>
+  <div class="m-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+    <p class="flex items-center gap-2 text-xs font-semibold text-white">
+      <span class="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-lime"></span>
+      Apache Kafka stream
+    </p>
+    <p class="mt-1.5 text-xs leading-5 text-white/50">Transactions are streamed through Kafka in real time.</p>
+  </div>
+</aside>
+
+<div class="flex min-h-screen flex-col lg:pl-64">
+  <header class="sticky top-0 z-30 border-b border-transparent bg-paper/85 backdrop-blur-md transition-[border-color,box-shadow] duration-300" data-topbar>
+    <div class="flex h-16 items-center gap-3 px-4 sm:px-8">
+      <button type="button" class="btn btn-secondary btn-icon lg:hidden" data-drawer-open aria-label="Open menu">{{ icon('menu') }}</button>
+      <nav class="breadcrumbs min-w-0 flex-1" aria-label="Breadcrumb">{% block breadcrumbs %}{% endblock %}</nav>
+
+      {% if not is_admin %}
+      <div class="dropdown" data-dropdown>
+        <button type="button" class="btn btn-secondary btn-icon relative" data-dropdown-toggle aria-haspopup="true" aria-expanded="false" aria-label="Notifications">
+          {{ icon('bell') }}
+          <span class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-paper bg-bad" data-unread-dot {% if not unread_notifications %}hidden{% endif %}></span>
+        </button>
+        <div class="dropdown-menu !w-80 !p-0" data-dropdown-menu>
+          <div class="flex items-center justify-between border-b border-line px-4 py-3">
+            <p class="text-sm font-semibold">Alerts</p>
+            <button type="button" class="text-xs font-semibold text-forest-600 hover:underline" data-read-all>Mark all read</button>
+          </div>
+          <div class="max-h-80 overflow-y-auto" data-bell-list data-lenis-prevent>
+            <div class="space-y-3 p-4"><div class="skeleton h-10"></div><div class="skeleton h-10"></div></div>
+          </div>
+          <a href="{{ url_for('customer.notifications') }}" class="block border-t border-line px-4 py-3 text-center text-[0.8125rem] font-semibold text-forest-600 hover:bg-paper">View all alerts</a>
+        </div>
+      </div>
+      {% else %}
+      <a href="{{ url_for('admin.stream') }}" class="badge badge-dot badge-live badge-good hidden sm:inline-flex">Kafka</a>
+      {% endif %}
+
+      <div class="dropdown" data-dropdown>
+        <button type="button" class="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 transition hover:border-ink/25" data-dropdown-toggle aria-haspopup="true" aria-expanded="false">
+          {{ avatar(current_user.full_name, 'h-8 w-8 text-xs') }}
+          <span class="hidden max-w-[9rem] truncate text-sm font-semibold sm:block">{{ current_user.first_name }}</span>
+          {{ icon('chevron-down', 'h-3.5 w-3.5 text-ink-muted') }}
+        </button>
+        <div class="dropdown-menu" data-dropdown-menu>
+          <div class="px-3 py-2.5">
+            <p class="truncate text-sm font-semibold">{{ current_user.full_name }}</p>
+            <p class="truncate text-xs text-ink-muted">{{ current_user.email }}</p>
+          </div>
+          <div class="my-1 border-t border-line"></div>
+          {% if not is_admin %}<a href="{{ url_for('customer.profile') }}" class="dropdown-item">{{ icon('user') }}Profile &amp; security</a>{% endif %}
+          <a href="{{ url_for('main.landing') }}" class="dropdown-item">{{ icon('home') }}Public site</a>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="dropdown-item">{{ icon('logout') }}Sign out</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="mx-auto w-full max-w-[82rem] flex-1 px-4 pb-28 pt-6 sm:px-8 lg:pb-14" data-page-enter>
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+{% if not is_admin %}
+<nav class="fixed inset-x-0 bottom-0 z-30 flex h-16 border-t border-line bg-surface/95 backdrop-blur-md pb-safe lg:hidden" aria-label="Quick navigation">
+  {% for endpoint, label, icon_name, active_on in [nav[0], nav[1], nav[2], nav[3]] %}
+  <a href="{{ url_for(endpoint) }}" class="tabbar-link {{ 'is-active' if request.endpoint in active_on }}">{{ icon(icon_name, 'h-5 w-5') }}{{ label.split()[0] }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+{% endblock %}

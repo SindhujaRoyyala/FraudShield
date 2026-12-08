@@ -1,0 +1,191 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import js_error, local_time, modal %}
+{% block title %}Fraud model{% endblock %}
+{% block page_id %}admin-model{% endblock %}
+{% block breadcrumbs %}<a href="{{ url_for('admin.overview') }}">Overview</a>{{ icon('chevron-right', 'h-3.5 w-3.5') }}<span aria-current="page">Fraud model</span>{% endblock %}
+{% block vendor_scripts %}<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-4" data-reveal-load>
+  <div><p class="eyebrow">Machine learning</p><h1 class="h-page mt-2">Fraud model</h1>
+    <p class="mt-2 max-w-2xl text-ink-muted">A scikit-learn Random Forest classifier. Every figure on this page is measured from a held-out split of the training dataset.</p></div>
+  <div class="flex flex-wrap gap-2">
+    <button type="button" class="btn btn-secondary" data-modal-open="upload-modal">{{ icon('upload') }}Upload dataset</button>
+    <button type="button" class="btn btn-primary" data-modal-open="train-modal">{{ icon('sparkle') }}Train on synthetic data</button>
+  </div>
+</div>
+
+{% if run %}
+{% set test = run.metrics.test %}
+<script type="application/json" id="model-data">{{ run.to_dict(full=true)|tojson }}</script>
+
+{% if run.dataset and run.dataset.kind == 'synthetic' %}
+<div class="alert alert-neutral mt-6" data-reveal-load>{{ icon('info') }}<span><strong>Trained on synthetic data.</strong> No banking dataset was supplied, so these metrics describe generated transactions, not real-world performance. Upload a real labelled CSV to retrain.</span></div>
+{% endif %}
+
+<section class="mt-6 grid gap-4 lg:grid-cols-[1fr_2fr]" data-reveal-load aria-label="Active model">
+  <div class="relative overflow-hidden rounded-3xl bg-forest-900 p-6 text-white sm:p-7">
+    <div class="grain absolute inset-0 opacity-70"></div>
+    <div class="relative">
+      <div class="flex items-center justify-between"><p class="text-sm text-white/55">Active model</p><span class="badge bg-lime text-forest-900 badge-dot badge-live">Live</span></div>
+      <p class="num mt-4 text-xl">{{ run.version }}</p>
+      <p class="mt-6 text-sm text-white/55">F1-score · test split</p>
+      <p class="font-display text-[4.25rem] leading-none tracking-[-0.02em]"><span data-countup="{{ '%.1f'|format(test.f1 * 100) }}" data-decimals="1">{{ '%.1f'|format(test.f1 * 100) }}</span><span class="text-3xl text-white/45">%</span></p>
+      <dl class="mt-7 grid grid-cols-2 gap-4 border-t border-white/10 pt-5 text-sm">
+        <div><dt class="text-white/45">Threshold</dt><dd class="num mt-1">{{ '%.2f'|format(run.threshold) }}</dd></div>
+        <div><dt class="text-white/45">Trained in</dt><dd class="num mt-1">{{ run.training_seconds }} s</dd></div>
+        <div class="col-span-2"><dt class="text-white/45">Dataset</dt><dd class="mt-1 leading-5">{{ run.dataset_label }}</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-line bg-line sm:grid-cols-3">
+    {% for label, value, help in [
+      ('Accuracy', test.accuracy, 'Share of all test transactions classified correctly'),
+      ('Precision', test.precision, 'Of the transactions flagged, the share that were fraud'),
+      ('Recall', test.recall, 'Of the fraud transactions, the share that were flagged'),
+      ('PR-AUC', test.pr_auc, 'Area under the precision–recall curve'),
+      ('ROC-AUC', test.roc_auc, 'Area under the ROC curve'),
+      ('Fraud rate', run.fraud_rate, 'Share of fraud rows in the dataset')] %}
+    <div class="bg-surface p-5" title="{{ help }}">
+      <p class="kpi-label">{{ label }}</p>
+      <p class="kpi-value !text-[2rem]"><span data-countup="{{ '%.1f'|format(value * 100) }}" data-decimals="1">{{ '%.1f'|format(value * 100) }}</span><span class="text-lg text-ink-muted">%</span></p>
+      <p class="caption mt-1.5">{{ help }}</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="mt-4 grid gap-4 xl:grid-cols-2">
+  <section class="card" data-reveal aria-labelledby="importance-title">
+    <div class="card-head"><div><h2 id="importance-title" class="h-section">Feature importance</h2><p class="caption mt-0.5">Mean decrease in impurity · top 10 of {{ run.metrics.feature_importance|length }}</p></div></div>
+    <div class="card-pad space-y-3.5" data-importance></div>
+  </section>
+
+  <section class="card" data-reveal aria-labelledby="confusion-title">
+    <div class="card-head"><div><h2 id="confusion-title" class="h-section">Confusion matrix</h2><p class="caption mt-0.5">Test split · {{ '{:,}'.format(run.metrics.splits.test) }} transactions at threshold {{ '%.2f'|format(run.threshold) }}</p></div></div>
+    <div class="card-pad">
+      {% set c = test.confusion %}
+      <div class="grid grid-cols-[auto_1fr_1fr] gap-2 text-sm">
+        <span></span><p class="caption text-center">Predicted non-fraud</p><p class="caption text-center">Predicted suspicious</p>
+        <p class="caption flex items-center [writing-mode:vertical-rl] rotate-180 justify-center">Actual non-fraud</p>
+        <div class="rounded-2xl bg-good-soft p-5 text-center"><p class="num text-2xl font-semibold text-good">{{ '{:,}'.format(c.tn) }}</p><p class="caption mt-1">True negatives</p></div>
+        <div class="rounded-2xl bg-warn-soft p-5 text-center"><p class="num text-2xl font-semibold text-warn">{{ '{:,}'.format(c.fp) }}</p><p class="caption mt-1">False alarms → OTP</p></div>
+        <p class="caption flex items-center [writing-mode:vertical-rl] rotate-180 justify-center">Actual fraud</p>
+        <div class="rounded-2xl bg-bad-soft p-5 text-center"><p class="num text-2xl font-semibold text-bad">{{ '{:,}'.format(c.fn) }}</p><p class="caption mt-1">Missed fraud</p></div>
+        <div class="rounded-2xl bg-good-soft p-5 text-center"><p class="num text-2xl font-semibold text-good">{{ '{:,}'.format(c.tp) }}</p><p class="caption mt-1">Fraud caught</p></div>
+      </div>
+      <p class="caption mt-5">A false alarm costs a genuine customer one OTP entry. A miss lets fraud through. The threshold trades one for the other.</p>
+    </div>
+  </section>
+
+  <section class="card" data-reveal aria-labelledby="threshold-title">
+    <div class="card-head"><div><h2 id="threshold-title" class="h-section">Threshold selection</h2><p class="caption mt-0.5">Validation split · F1 maximised with precision ≥ {{ '%.2f'|format(run.metrics.min_precision) }}</p></div></div>
+    <div class="card-pad"><div class="legend mb-4" data-legend="threshold"></div><div class="chart-box h-64"><canvas data-chart="threshold" role="img" aria-label="Line chart of precision, recall and F1 against decision threshold"></canvas></div></div>
+  </section>
+
+  <section class="card" data-reveal aria-labelledby="pr-title">
+    <div class="card-head"><div><h2 id="pr-title" class="h-section">Precision–recall curve</h2><p class="caption mt-0.5">Test split · PR-AUC {{ '%.4f'|format(test.pr_auc) }}</p></div></div>
+    <div class="card-pad"><div class="chart-box h-64 mt-9"><canvas data-chart="pr" role="img" aria-label="Precision-recall curve"></canvas></div></div>
+  </section>
+</div>
+
+<section class="card mt-4" data-reveal aria-labelledby="protocol-title">
+  <div class="card-head"><h2 id="protocol-title" class="h-section">Training protocol</h2></div>
+  <dl class="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
+    {% set r = run.metrics.resampling %}
+    <div class="bg-surface p-5"><dt class="caption">Split (train / val / test)</dt><dd class="num mt-1.5 font-semibold">{{ '{:,}'.format(run.metrics.splits.train) }} / {{ '{:,}'.format(run.metrics.splits.validation) }} / {{ '{:,}'.format(run.metrics.splits.test) }}</dd></div>
+    <div class="bg-surface p-5"><dt class="caption">Resampling (training split only)</dt><dd class="mt-1.5 font-semibold">{{ r.strategy }}</dd></div>
+    <div class="bg-surface p-5"><dt class="caption">Fraud : non-fraud before → after</dt><dd class="num mt-1.5 font-semibold">{{ '{:,}'.format(r.before.fraud) }} : {{ '{:,}'.format(r.before.non_fraud) }} → {{ '{:,}'.format(r.after.fraud) }} : {{ '{:,}'.format(r.after.non_fraud) }}</dd></div>
+    <div class="bg-surface p-5"><dt class="caption">Random Forest parameters</dt><dd class="num mt-1.5 text-[0.8125rem] font-medium leading-5">{% for k, v in run.params.items() %}{{ k }}={{ v }}{{ ', ' if not loop.last }}{% endfor %}</dd></div>
+  </dl>
+</section>
+{% else %}
+<section class="card mt-6" data-reveal-load>
+  <div class="empty"><div class="empty-icon">{{ icon('cpu', 'h-5 w-5') }}</div><h3>No model trained yet</h3><p>Train a Random Forest on generated data, or upload a labelled dataset. Transactions cannot be scored until a model is active.</p>
+    <div class="mt-5"><button type="button" class="btn btn-primary" data-modal-open="train-modal">{{ icon('sparkle') }}Train on synthetic data</button></div></div>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------ run history #}
+<section class="card mt-4 overflow-hidden" data-reveal aria-labelledby="runs-title">
+  <div class="card-head"><h2 id="runs-title" class="h-section">Training runs</h2><span class="caption">{{ runs|length }} run{{ '' if runs|length == 1 else 's' }}</span></div>
+  {% if runs %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Version</th><th>Dataset</th><th class="text-right">Rows</th><th class="text-right">F1</th><th class="text-right">Precision</th><th class="text-right">Recall</th><th class="text-right">PR-AUC</th><th>Trained</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+      {% for item in runs %}
+      {% set t = item.metrics.test %}
+      <tr data-run="{{ item.id }}">
+        <td><span class="num font-semibold">{{ item.version }}</span>{% if item.is_active %} <span class="badge badge-good ml-1">Active</span>{% endif %}</td>
+        <td class="max-w-[16rem] truncate text-ink-muted" title="{{ item.dataset_label }}">{{ item.dataset_label }}</td>
+        <td class="td-num">{{ '{:,}'.format(item.rows_total) }}</td>
+        <td class="td-num font-semibold">{{ '%.4f'|format(t.f1) }}</td><td class="td-num">{{ '%.4f'|format(t.precision) }}</td><td class="td-num">{{ '%.4f'|format(t.recall) }}</td><td class="td-num">{{ '%.4f'|format(t.pr_auc) }}</td>
+        <td class="whitespace-nowrap text-ink-muted">{{ local_time(item.created_at, 'relative') }}</td>
+        <td class="whitespace-nowrap text-right">
+          {% if not item.is_active %}
+          <button type="button" class="btn btn-secondary btn-sm" data-run-activate data-version="{{ item.version }}">Activate</button>
+          <button type="button" class="btn btn-ghost btn-icon h-8 w-8 hover:!bg-bad-soft hover:text-bad" data-run-delete data-version="{{ item.version }}" aria-label="Delete {{ item.version }}">{{ icon('trash') }}</button>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty"><div class="empty-icon">{{ icon('layers', 'h-5 w-5') }}</div><h3>No training runs</h3><p>Each training run is recorded here with its measured metrics.</p></div>
+  {% endif %}
+</section>
+
+<section class="card mt-4 overflow-hidden" data-reveal aria-labelledby="schema-title">
+  <div class="card-head"><div><h2 id="schema-title" class="h-section">Dataset schema</h2><p class="caption mt-0.5">Columns an uploaded CSV must contain, plus the label <span class="kbd">{{ label_column }}</span> (0 or 1)</p></div>
+    <a href="{{ url_for('admin.dataset_template') }}" class="btn btn-secondary btn-sm" data-no-transition>{{ icon('download') }}Template CSV</a></div>
+  <div class="table-wrap"><table class="table !min-w-0">
+    <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
+    <tbody>{% for name, meaning in raw_columns.items() %}<tr><td class="num text-[0.8125rem]">{{ name }}</td><td class="text-ink-muted">{{ meaning }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+{# ----------------------------------------------------------------- modals #}
+{% call modal('train-modal', 'Train on synthetic data', 'Generates a labelled dataset, trains a Random Forest and makes it the live model.') %}
+  <form novalidate data-train-form>
+    <div class="modal-body space-y-4">
+      <div class="field"><label class="label" for="train-rows">Rows to generate</label>
+        <input class="input" id="train-rows" name="rows" type="number" min="500" max="200000" step="500" value="{{ config.SYNTHETIC_ROWS }}" required>
+        <p class="hint">More rows take longer. 60,000 rows train in a few seconds.</p>{{ js_error('rows') }}</div>
+      <div class="field"><label class="label" for="train-fraud">Fraud rate (%)</label>
+        <input class="input" id="train-fraud" name="fraud_percent" type="number" min="0.5" max="50" step="0.5" value="{{ config.SYNTHETIC_FRAUD_RATE * 100 }}" required>
+        <p class="hint">The base paper's dataset has about 5% fraud.</p>{{ js_error('fraud_percent') }}</div>
+      <div class="alert alert-bad" role="alert" data-form-error hidden>{{ icon('alert') }}<span></span></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+      <button type="submit" class="btn btn-primary">Generate and train</button>
+    </div>
+  </form>
+{% endcall %}
+
+{% call modal('upload-modal', 'Upload a labelled dataset', 'CSV with the schema below, up to ' ~ max_upload_mb ~ ' MB. It is validated, cleaned and used to train a new model.') %}
+  <form novalidate data-upload-form>
+    <div class="modal-body space-y-4">
+      <label class="group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-paper px-6 py-10 text-center transition-colors duration-200 hover:border-forest-500 hover:bg-forest-50" data-dropzone>
+        <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-surface text-forest-700 shadow-card transition-transform duration-300 ease-spring group-hover:-translate-y-1">{{ icon('upload', 'h-5 w-5') }}</span>
+        <span class="mt-4 font-semibold" data-dropzone-title>Drop a CSV here or click to browse</span>
+        <span class="caption mt-1" data-dropzone-hint>Only .csv · max {{ max_upload_mb }} MB</span>
+        <input type="file" name="file" accept=".csv,text/csv" class="sr-only" data-max-mb="{{ max_upload_mb }}">
+      </label>
+      {{ js_error('file') }}
+      <label class="flex items-center gap-2.5 text-sm text-ink-soft"><input type="checkbox" name="activate" class="checkbox" checked> Make the new model live as soon as it is trained</label>
+      <div class="hidden" data-upload-progress>
+        <div class="flex items-center justify-between text-[0.8125rem]"><span class="font-semibold" data-upload-stage>Uploading…</span><span class="num text-ink-muted" data-upload-percent>0%</span></div>
+        <div class="meter mt-2 !h-2"><span class="transition-transform duration-300 ease-out" style="transform: scaleX(0)" data-upload-bar></span></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+      <button type="submit" class="btn btn-primary" disabled data-upload-submit>Upload and train</button>
+    </div>
+  </form>
+{% endcall %}
+{% endblock %}

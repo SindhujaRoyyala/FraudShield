@@ -1,0 +1,8 @@
+{% macro logo(dark=false, href=None) -%}
+<a href="{{ href or url_for('main.landing') }}" class="group inline-flex items-center gap-2.5" aria-label="FraudShield home">
+  <span class="relative flex h-8 w-8 items-center justify-center rounded-[0.625rem] {{ 'bg-lime text-forest-900' if dark else 'bg-forest-700 text-lime' }} transition-transform duration-300 ease-spring group-hover:rotate-[-6deg] group-hover:scale-105">
+    <svg viewBox="0 0 24 24" class="h-[1.125rem] w-[1.125rem]" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.3 7 10 4.1-1.7 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+  </span>
+  <span class="font-display text-[1.375rem] leading-none tracking-[-0.01em] {{ 'text-white' if dark else 'text-ink' }}">FraudShield</span>
+</a>
+{%- endmacro %}

@@ -1,0 +1,39 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import empty, pagination %}
+{% from "components/txn.html" import txn_row %}
+{% block title %}Transactions{% endblock %}
+{% block page_id %}customer-transactions{% endblock %}
+{% block breadcrumbs %}<a href="{{ url_for('customer.dashboard') }}">Overview</a>{{ icon('chevron-right', 'h-3.5 w-3.5') }}<span aria-current="page">Transactions</span>{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-4" data-reveal-load>
+  <div><p class="eyebrow">History</p><h1 class="h-page mt-2">Transactions</h1></div>
+  <a href="{{ url_for('customer.send') }}" class="btn btn-primary">{{ icon('send') }}Send money</a>
+</div>
+
+<section class="card mt-6 overflow-hidden" data-reveal-load>
+  <form method="get" class="grid gap-3 border-b border-line p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[1.6fr_1fr_1fr_1fr_auto]" data-filter-form>
+    <div class="input-affix"><span class="affix">{{ icon('search') }}</span>
+      <input class="input input-sm !pl-10" type="search" name="q" value="{{ filters.q }}" placeholder="Search payee, reference or note" aria-label="Search transactions"></div>
+    <select class="select input-sm" name="status" aria-label="Status" data-autosubmit>
+      {% for value, label in status_filters %}<option value="{{ value }}" {{ 'selected' if filters.status == value }}>{{ label }}</option>{% endfor %}
+    </select>
+    <input class="input input-sm" type="date" name="from" value="{{ filters.from.isoformat() if filters.from }}" aria-label="From date" data-autosubmit>
+    <input class="input input-sm" type="date" name="to" value="{{ filters.to.isoformat() if filters.to }}" aria-label="To date" data-autosubmit>
+    <div class="flex gap-2">
+      <button type="submit" class="btn btn-secondary btn-sm h-9 flex-1">{{ icon('filter') }}Apply</button>
+      {% if active_filters %}<a href="{{ url_for('customer.transactions') }}" class="btn btn-ghost btn-sm h-9">Clear</a>{% endif %}
+    </div>
+  </form>
+
+  {% if page.items %}
+    <div class="divide-list">{% for txn in page.items %}{{ txn_row(txn) }}{% endfor %}</div>
+    {{ pagination(page, 'customer.transactions') }}
+  {% elif active_filters %}
+    {% call empty('search', 'No matching transactions', 'Try a different search term, status or date range.') %}<a href="{{ url_for('customer.transactions') }}" class="btn btn-secondary">Clear filters</a>{% endcall %}
+  {% else %}
+    {% call empty('list', 'No transactions yet', 'Payments you send will be listed here with their fraud-check outcome.') %}<a href="{{ url_for('customer.send') }}" class="btn btn-primary">Send money</a>{% endcall %}
+  {% endif %}
+</section>
+{% endblock %}

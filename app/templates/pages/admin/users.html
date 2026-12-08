@@ -1,0 +1,71 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import empty, pagination, local_time, avatar, js_error, modal %}
+{% block title %}Users{% endblock %}
+{% block page_id %}admin-users{% endblock %}
+{% block breadcrumbs %}<a href="{{ url_for('admin.overview') }}">Overview</a>{{ icon('chevron-right', 'h-3.5 w-3.5') }}<span aria-current="page">Users</span>{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-4" data-reveal-load>
+  <div><p class="eyebrow">Access</p><h1 class="h-page mt-2">Users</h1>
+    <p class="mt-2 text-ink-muted">Customers, administrators and the simulator's personas.</p></div>
+  <button type="button" class="btn btn-primary" data-modal-open="user-modal">{{ icon('plus') }}Add user</button>
+</div>
+
+<section class="card mt-6 overflow-hidden" data-reveal-load>
+  <form method="get" class="flex flex-wrap items-center gap-3 border-b border-line p-4 sm:p-5" data-filter-form>
+    <div class="input-affix min-w-[14rem] flex-1"><span class="affix">{{ icon('search') }}</span>
+      <input class="input input-sm !pl-10" type="search" name="q" value="{{ search }}" placeholder="Search name or email" aria-label="Search users"></div>
+    <div class="flex flex-wrap gap-2" role="tablist" aria-label="Role">
+      {% for value, label in [('', 'Everyone'), ('customer', 'Customers'), ('admin', 'Admins'), ('simulated', 'Simulated')] %}
+      <a href="{{ url_for('admin.users', role=value, q=search) if value else url_for('admin.users', q=search) }}" class="chip {{ 'is-active' if role == value }}" role="tab" aria-selected="{{ 'true' if role == value else 'false' }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+    <input type="hidden" name="role" value="{{ role }}">
+  </form>
+
+  {% if page.items %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>User</th><th>Role</th><th>Account</th><th class="text-right">Balance</th><th>Last sign-in</th><th>Active</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+      {% for user in page.items %}
+      <tr data-user="{{ user.id }}" data-name="{{ user.full_name }}">
+        <td><div class="flex items-center gap-3">{{ avatar(user.full_name) }}<div class="min-w-0"><p class="truncate font-semibold">{{ user.full_name }}{% if user.id == current_user.id %} <span class="badge badge-info ml-1">You</span>{% endif %}</p><p class="caption truncate">{{ user.email }}</p></div></div></td>
+        <td>{% if user.is_admin %}<span class="badge badge-neutral">{{ icon('shield', 'h-3 w-3') }}Admin</span>{% elif user.is_simulated %}<span class="badge badge-info">Simulated</span>{% else %}<span class="badge badge-outline">Customer</span>{% endif %}</td>
+        <td class="num text-[0.8125rem]">{{ user.account.masked_number if user.account else '—' }}</td>
+        <td class="td-num">{{ user.account.balance|money if user.account else '—' }}</td>
+        <td class="whitespace-nowrap text-ink-muted">{% if user.last_login_at %}{{ local_time(user.last_login_at, 'relative') }}{% else %}Never{% endif %}</td>
+        <td><button type="button" class="switch" role="switch" aria-checked="{{ 'true' if user.is_active_flag else 'false' }}" aria-label="Active status for {{ user.full_name }}" data-user-toggle {{ 'disabled' if user.id == current_user.id }}></button></td>
+        <td class="text-right">{% if user.id != current_user.id %}<button type="button" class="btn btn-ghost btn-icon h-8 w-8 hover:!bg-bad-soft hover:text-bad" data-user-delete aria-label="Delete {{ user.full_name }}">{{ icon('trash') }}</button>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {{ pagination(page, 'admin.users') }}
+  {% else %}
+    {% call empty('users', 'No users found', 'No one matches this search or filter.') %}<a href="{{ url_for('admin.users') }}" class="btn btn-secondary">Clear filters</a>{% endcall %}
+  {% endif %}
+</section>
+
+{% call modal('user-modal', 'Add user', 'Create a customer with a bank account, or another administrator.') %}
+  <form novalidate data-user-form>
+    <div class="modal-body space-y-4">
+      <div class="field"><label class="label" for="u-name">Full name</label><input class="input" id="u-name" name="full_name" required maxlength="120">{{ js_error('full_name') }}</div>
+      <div class="field"><label class="label" for="u-email">Email</label><input class="input" id="u-email" name="email" type="email" required>{{ js_error('email') }}</div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="field"><label class="label" for="u-role">Role</label>
+          <select class="select" id="u-role" name="role" data-user-role><option value="customer">Customer</option><option value="admin">Administrator</option></select>{{ js_error('role') }}</div>
+        <div class="field" data-user-city><label class="label" for="u-city">Home city</label>
+          <select class="select" id="u-city" name="home_city"><option value="">Select city</option>{% for city in cities %}<option>{{ city }}</option>{% endfor %}</select>{{ js_error('home_city') }}</div>
+      </div>
+      <div class="field"><label class="label" for="u-password">Temporary password</label><input class="input" id="u-password" name="password" type="password" autocomplete="new-password" required>
+        <p class="hint">At least 8 characters with a letter and a number. Share it with the user securely.</p>{{ js_error('password') }}</div>
+      <div class="alert alert-bad" role="alert" data-form-error hidden>{{ icon('alert') }}<span></span></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+      <button type="submit" class="btn btn-primary">Create user</button>
+    </div>
+  </form>
+{% endcall %}
+{% endblock %}

@@ -1,0 +1,323 @@
+ROLE
+
+You are a senior frontend engineer, UI/UX designer, and motion designer with 20+ years of experience building production-quality fintech, SaaS, and data-heavy applications. You care about typography, spacing, accessibility, performance, and restrained motion. You do not produce generic Bootstrap-style dashboards.
+
+TASK
+
+Build the complete frontend for "FraudShield — Intelligent Bank Transaction Fraud Detection and Prevention System", a final-year B.Tech project. It is a simulated banking application with a customer-facing banking UI and an admin fraud-operations console. The backend is Flask; build the UI as server-rendered Jinja2 templates with Tailwind CSS and vanilla JavaScript ES modules.
+
+The product story the UI must communicate:
+Customer transaction -> Apache Kafka -> real-time Random Forest scoring -> non-fraud approved automatically OR suspicious payment paused behind a fraud alert and OTP -> correct OTP approves, wrong/expired OTP blocks -> every outcome stored in SQLite.
+
+STACK AND HARD CONSTRAINTS
+
+- Flask + Jinja2 server-rendered templates.
+- Tailwind CSS 3, compiled from frontend/app.css into app/static/css/app.css. No CDN.
+- Vanilla JavaScript only, organised as ES modules. No React, Vue, Alpine, jQuery, or build framework.
+- Vendor GSAP, ScrollTrigger, Lenis, Three.js, Chart.js, and fonts locally under app/static/vendor. The app must work fully offline.
+- No external CDN, no remote fonts, no external images.
+- No inline event handlers or inline executable scripts. Keep the strict CSP in mind.
+- Use the CSRF token from <meta name="csrf-token"> and send it as X-CSRFToken on every mutating API call.
+- All API calls go through a small fetch wrapper that parses JSON errors in the form {"error": {"message", "fields"}} and redirects to /login on 401.
+- Progressive enhancement: forms and links must still work without JS; JS adds validation, live tracking, modals, charts, and motion.
+- Use INR formatting by default (en-IN locale, currency symbol configurable through body data-currency).
+- All timestamps are rendered server-side as UTC <time> elements and rewritten client-side to the viewer's local time zone.
+
+VISUAL DIRECTION
+
+The design language is "calm, credible fintech editorial", not a neon crypto dashboard. Combine a warm paper background with deep forest-green panels and a sharp lime accent. Use generous whitespace, fine hairline borders, restrained shadows, elegant serif display type against precise sans-serif UI text, and mono numerals for financial data. Data-dense screens should still feel breathable. Avoid generic gradients, glassmorphism everywhere, oversized rounded blobs, stock photography, emoji, and gratuitous animation.
+
+DESIGN TOKENS
+
+Colors:
+- paper #F5F3EC
+- surface #FFFFFF
+- sunken #ECE9DF
+- line #DDD9CC
+- ink #0E1512, ink-soft #2A332E, ink-muted #5A645E, ink-faint #8A928C
+- forest-50 #EAF3EE, 100 #CFE3D8, 300 #7FB59C, 500 #1C6B50, 600 #14573F, 700 #0B3D2E, 800 #082E23, 900 #061F18, 950 #04150F
+- lime #C8F169, lime-soft #E4F8B4, lime-deep #A4D23C
+- good #1E7F4B / #DDF1E4
+- warn #A9670B / #FBEFD5
+- bad #B93822 / #FBE4DE
+- info #2A629B / #DFEAF6
+
+Typography:
+- UI/body: "Inter Tight", system-ui, sans-serif
+- Display/headings: "Instrument Serif", Georgia, serif
+- Numerals/labels/code: "JetBrains Mono", Consolas, monospace
+- Body: 0.9375rem / 1.5rem
+- Display: clamp(2.75rem, 6.2vw, 5.5rem), line-height 0.98, letter-spacing -0.02em
+- Title: clamp(2rem, 3.6vw, 3.25rem), line-height 1.04, letter-spacing -0.015em
+- Page heading: 2rem, scaling to 2.375rem at sm
+- Eyebrow: mono, 0.6875rem, uppercase, 0.14em tracking, muted
+- Use balanced headings and pretty paragraph wrapping.
+
+Shape and depth:
+- Radius: xl .875rem, 2xl 1.125rem, 3xl 1.5rem; buttons are full pills.
+- Shadow card: 0 1px 0 rgba(14,21,18,.04), 0 1px 2px rgba(14,21,18,.04)
+- Shadow lift: 0 1px 0 rgba(14,21,18,.04), 0 14px 32px -14px rgba(14,21,18,.22)
+- Shadow pop: 0 24px 60px -20px rgba(6,31,24,.45), 0 2px 6px rgba(6,31,24,.12)
+- Focus ring: 0 0 0 4px rgba(28,107,80,.16)
+- Easing: spring cubic-bezier(.34,1.56,.64,1); out cubic-bezier(.22,1,.36,1)
+
+GLOBAL LAYOUTS
+
+1. base.html
+- Meta viewport with viewport-fit=cover, CSRF meta tag, theme-color, description, favicon.
+- Preload the Inter Tight font; load compiled app.css; load a tiny synchronous boot.js in <head>.
+- Body carries data-page, data-currency, and data-role (guest/customer/admin).
+- Skip-to-content link, global toast stack, shared confirm modal, flash-data JSON block, deferred GSAP/ScrollTrigger/Lenis vendor scripts, and main.js as type=module.
+
+2. Public layout
+- Fixed floating pill navbar at the top, max-width 72rem, forest-900/70 with backdrop blur and white/10 border; turns darker and gains shadow after 24px scroll.
+- Logo: lime rounded-square shield-check mark plus "FraudShield" in Instrument Serif.
+- Desktop links: How it works, Features, Model, Research. Right side: Sign in and "Open an account" lime button; authenticated users see "Open my account" / "Open console".
+- Mobile: full-screen forest-950 menu with oversized serif links and staggered entrance; Escape and link clicks close it.
+- Footer: dark forest-950, three columns, project/application links, academic-demonstration disclaimer.
+
+3. Auth layout
+- Split screen: left side is a max-width 26rem form column on paper; right side is a dark forest panel with a Three.js node network and a large serif statement about how payments are protected.
+- Logo top left, small disclaimer bottom left. On mobile only the form column remains.
+
+4. App layout
+- Fixed 16rem forest-900 sidebar on desktop, off-canvas drawer below lg with a blurred backdrop.
+- Sidebar: logo, section eyebrow ("Banking" or "Fraud operations"), nav links with inline icons, lime active bar on the left, live stream status card at the bottom. Admin nav: Overview, Transactions, Live stream, Fraud model, Users, Reports. Customer nav: Overview, Send money, Transactions, Alerts, Beneficiaries, Profile & security. Always add "Research basis" as an external-feeling link.
+- Sticky topbar on paper/85 with backdrop blur: breadcrumbs on the left; customer notification bell dropdown and user avatar dropdown on the right; admin sees a stream-backend badge (Kafka / In-process queue) and the user dropdown.
+- Main content max-width 82rem with responsive padding and generous bottom padding for the mobile tab bar.
+- Customer-only mobile bottom tab bar with Overview, Send, Transactions, Alerts; safe-area padding.
+
+SHARED COMPONENTS
+
+- Buttons: primary (forest-700), lime, secondary, ghost, danger, danger-ghost, on-dark; sizes sm/default/lg; full pill; icon buttons; loading state replaces label with a spinner and blocks clicks; arrow icons nudge right on hover.
+- Forms: labels, hints, inputs, selects with custom chevron, textareas, checkbox, switch, input-with-icon, password visibility toggle, strength meter, inline error slots, form-level error banner, error shake, valid state.
+- Cards: white surface, 1px line border, 2xl radius, card padding 1.25/1.5rem, optional hover lift, dark panel variant.
+- Badges: good/warn/bad/info/neutral/outline; dot and live variants; status badges for Approved, Awaiting OTP, Blocked, Failed, Queued; prediction badges for Suspicious, Non-fraud, Not scored.
+- Tables: uppercase mono-ish headers, hairline row dividers, hover row tint, right-aligned mono numeric cells, clickable rows.
+- Tabs: pill container with an absolutely positioned animated forest pill that slides behind the selected tab.
+- Pagination: rounded page links, current page filled forest, disabled prev/next at 40% opacity.
+- Modals: bottom-sheet on mobile, centered on desktop, backdrop blur, spring entrance, focus trap, Escape to close, scroll lock and Lenis stop, shared confirm dialog via promise.
+- Dropdowns: spring open/close, outside click and Escape to dismiss, accessible aria-expanded.
+- Toasts: dark forest-900 cards bottom-center on mobile and bottom-right on desktop, four tones, auto-dismiss, dismiss button, optional queued toast across page reloads.
+- Loading/empty states: skeleton shimmer, spinner, empty-state icon/title/body/action.
+- Risk meter: small track with value fill; amber when at/above threshold.
+- Timeline: vertical line with colored dots for the transaction pipeline trail.
+- OTP input: six large mono cells, auto-advance, backspace/arrow navigation, paste support, filled state, error state.
+- Icons: inline 24px stroke icons, 1.75 stroke width, round caps/joins; maintain a reusable icon macro.
+
+MOTION SYSTEM
+
+- boot.js runs synchronously before paint. If prefers-reduced-motion is not set, add .motion-ok to <html>; if the motion module fails within 2.5s, remove it. Elements marked for reveal start hidden only under html.motion-ok.
+- GSAP is the primary animation library. Animate only transform and opacity.
+- Lenis: lerp 0.14, smooth wheel; wire scroll to ScrollTrigger.update and the GSAP ticker. In-page anchor links scroll with a 72px offset and update the hash without jumping.
+- Page entrance: hero children rise/fade with a 0.07s stagger; data-reveal-load elements follow.
+- Scroll reveals: ScrollTrigger.batch on [data-reveal] at 88% viewport, once, 24px rise + fade, 0.08s stagger. Reveal groups stagger their children. Bars with [data-grow] scale from the left. Count-up numbers animate once when visible.
+- Count-up formatting uses en-IN locale; respect data-decimals.
+- Page transitions: CSS View Transitions API, 120ms fade out / 220ms fade + 6px rise in. Disable under reduced motion.
+- Pointer micro-interactions on fine pointers only: spotlight cards track the pointer through --mx/--my CSS variables; magnetic buttons translate up to 25%/35% of pointer offset; hero card tilts up to 9 degrees on both axes. Disable on touch and reduced motion.
+- Three.js hero background: a slowly drifting transaction network. Most nodes are calm sage; periodically a node turns amber ("flagged"), then resolves lime (verified) or red (blocked), then returns to calm. One Points draw call + one LineSegments draw call, capped pixel ratio at 1.75, pause offscreen and when the tab is hidden, one still frame under reduced motion, skip entirely below 640px.
+- Modals/toasts/dropdowns use spring-like GSAP entrances and quick exits.
+- Hover transitions are short (150-300ms); do not make scrolling or page loads feel slow.
+
+PAGES
+
+PUBLIC
+
+1. Landing
+- Dark forest hero with the Three.js network canvas and radial vignette.
+- Eyebrow pill: "Batch D1 | Intelligent Bank Transaction Fraud Detection & Prevention".
+- Display headline: "Stop fraud before the money moves." with "before" in lime italic serif.
+- Supporting paragraph explaining Kafka, Random Forest, pause/OTP, approval/blocking.
+- CTAs: "Try the banking app" (lime) and "See how it works".
+- Three small stats: Streaming / Apache Kafka, Model / Random Forest, Verification / OTP with seconds window.
+- Right-side floating "one payment" illustration card: paused badge, transfer amount in INR, fraud-probability meter with threshold line, three risk reasons, OTP digits, lime check button. Animate the meter, digits, and check on load.
+- Technology marquee strip beneath the hero.
+- Workflow section: heading "One payment, followed from tap to verdict." Left sticky dark stage with 7 panes driven by scroll (send, Kafka topic/partition/offset, Random Forest feature bars, non-fraud approval, fraud alert/OTP, verify/block, SQLite rows), with step counter and tick marks. Right column contains seven tall story steps that activate the pane via ScrollTrigger; fall back to IntersectionObserver.
+- Features section on sunken background: 8 feature cards, first and last span two columns and are dark forest; others are white with spotlight hover.
+- Model section: explanation of stratified split, SMOTE-ENN on training only, validation-tuned threshold; explicit synthetic-data disclosure; active model metric card with Accuracy, Precision, Recall, F1, PR-AUC, threshold; empty model state.
+- Team section: dark forest, batch, guide, four members with roll numbers.
+- Final CTA card: "Send a risky payment and watch it get caught." with register/sign-in buttons.
+
+2. Research page
+- Dark hero with hairline grid: "From detecting fraud in a dataset to preventing it in a bank."
+- Two-column comparison: existing base-paper pipeline (GraphSAGE + tabular features + ANN/RF/GB) and proposed system workflow; pill-shaped step chains.
+- Research gaps list.
+- Base-paper results table with best row highlighted in lime.
+- Literature survey cards on dark forest with spotlight hover.
+- Implementation notes as a definition list.
+- Keep all paper metrics clearly attributed to the paper; do not present them as this app's measurements.
+
+AUTH
+
+3. Sign in
+- Eyebrow, "Sign in to FraudShield", explanation for customers vs fraud analysts.
+- Email and password fields with icon affixes and password visibility toggle.
+- "Keep me signed in" checkbox, full-width primary button.
+- Link to register. Form-level error banner for invalid credentials.
+
+4. Register
+- Full name, email, optional phone, home city select, password with strength meter, confirm password, academic-demo consent checkbox.
+- Inline validation on blur, error shake, loading button.
+- Mention the opening balance and simulated nature of the account.
+
+CUSTOMER
+
+5. Dashboard
+- Greeting "Hello, {first name}" and Send money button.
+- Amber pending-verification banner listing each paused payment with a "Verify now" action.
+- Large dark forest balance card: available balance in display serif, masked account number, IFSC, home city, sent this month; grain texture, lime glow, "Protected" badge.
+- Fraud protection card: Approved / Awaiting OTP / Blocked counts.
+- Recent transactions list with type icons, payee, status badge, amount (struck through for blocked/failed), chevron.
+- Latest alerts card with alert-type icons, relative time, inbox link.
+- Empty states for no transactions and no alerts.
+
+6. Send money
+- Left card: payment form with payee select (show "first payment to this beneficiary" hint for unverified payees), large amount input with currency prefix and quick-amount chips, payment type, simulated city, optional note, submit button.
+- Right sticky dark "Live fraud check" tracker. Idle copy, then four stages: Payment submitted, Streamed for real-time processing, Scored by the Random Forest model, Decision. Each stage shows a waiting dot, active spinner, or done check; connecting lines fill. Keep each stage visible for at least ~380ms even if the backend answers instantly.
+- Poll the transaction every 600ms while queued. Show stream backend and partition/offset when available, fraud probability vs threshold and detection latency, then a result panel: approved automatically, verified and sent, paused for verification, blocked, or failed.
+- OTP modal: suspicious-transaction warning with amount, payee, and up to four risk reasons; six OTP cells; countdown ring; attempts remaining; "Use this code" link from the simulated secure inbox; "This wasn't me — block it" action with confirmation; "Verify and send".
+- Resume a paused payment when the page opens with a resume reference.
+- Disable starting a second payment while one is pending.
+- Handle lost connection gracefully without implying the payment failed.
+
+7. Transactions
+- Search by payee/reference/note, status filter, from/to dates, auto-submit filters, clear filters.
+- Transaction rows using the shared row component; pagination; distinct empty states for "no results" vs "no transactions".
+
+8. Transaction detail
+- Large amount and payee line, status badge, "Verify now" for pending OTP.
+- Blocked / paused alert banners.
+- "What happened" timeline: Submitted, Streamed (Kafka or in-process, partition/offset), Scored (probability vs threshold, latency), alert sent, OTP issued, OTP verified/failed/expired, final approved/blocked/failed.
+- Details definition list and "What looked unusual" risk reasons.
+
+9. Alerts
+- Filter chips: All, Fraud alerts, Codes, Approved, Blocked.
+- Alert list with kind icon, unread marker/tint, title, body, relative time, transaction link, mark-read and delete actions; mark-all-read.
+- Keep the sidebar and topbar unread badge in sync. Poll notifications every 8s; show a warning toast for new fraud alerts (except on the send page where the tracker already communicates it).
+
+10. Beneficiaries
+- Responsive card grid with avatar, name/nickname, bank, masked account, Verified/New badge, Pay/Edit/Delete actions.
+- Add/Edit modal with name, account number, bank select, optional nickname.
+- Empty state and a "new=1" query to auto-open the add modal.
+
+11. Profile & security
+- Avatar header with name, email, customer-since.
+- Personal details form (name, disabled email, phone, home city).
+- Password change form.
+- Devices list: label, "This device" badge, last used, Trusted/Not yet trusted, Forget action.
+- Danger-zone close-account card requiring password and a confirmation dialog.
+
+ADMIN
+
+12. Overview
+- Header with time-range tabs (24H / 7D / 30D / All) using the animated pill, and a "Run simulator" button.
+- Warning banner if no active model.
+- KPI hero: total transactions scored, flagged suspicious, flag rate.
+- Six KPI tiles: Auto-approved, Approved after OTP, Blocked, Awaiting OTP now, Value blocked, Avg. detection time.
+- "Decisions over time" stacked bar chart with an accessible Chart/Table toggle; legend rendered in HTML.
+- Outcome breakdown bars.
+- Risk score distribution histogram.
+- Flag rate by channel bars.
+- Simulator ground-truth 2x2 matrix with precision/recall sentence.
+- Live transactions feed and activity log. Poll overview every 15s and the live feed every 2s; pause when the tab is hidden.
+
+13. Transactions monitor
+- Search across reference/customer/payee/account; status, prediction, source, from/to filters; CSV export preserving filters.
+- Table columns: transaction/reference/type/channel/source, customer avatar and payee, amount, prediction badge, risk meter, status badge, relative time, chevron.
+- Pagination and empty states.
+
+14. Admin transaction detail
+- Amount headline, customer/payee, prediction and status badges, "Block now" for pending OTP.
+- Dark model-score card: probability, threshold, horizontal meter with threshold marker, model version, simulator ground-truth verdict.
+- Pipeline trail, details, risk indicators, model input features table.
+- Manual block uses a confirmation dialog and reloads with a flash toast.
+
+15. Live stream
+- Warning banner when running on the in-process fallback.
+- Four-stage pipeline diagram (Banking app producer, Broker topic, Random Forest consumer, Decision/SQLite), each with a pulsing dot and live counter.
+- Broker health card: backend, connection, bootstrap, consumer group, detector location, queued count, topics table.
+- Simulator card: total transactions, rate/sec, fraud-scenario slider with live percentage, simulated OTP-response switch, progress bar, Start/Stop.
+- Live decisions feed with status badges, risk meters, amount, reference, channel, city, simulator tag.
+- Refresh broker health every 5s; poll feed every 2s.
+
+16. Fraud model
+- Header with "Upload dataset" and "Train on synthetic data" buttons.
+- Synthetic-data disclosure banner when applicable.
+- Active model card: version, live badge, F1, threshold, training time, dataset.
+- Six metric tiles: Accuracy, Precision, Recall, PR-AUC, ROC-AUC, Fraud rate, each with a one-line explanation.
+- Feature importance top 10 with animated bars.
+- Confusion matrix with true negatives, false alarms -> OTP, missed fraud, fraud caught.
+- Threshold selection line chart with precision/recall/F1 and a dashed chosen-threshold line.
+- Precision-recall curve.
+- Training protocol: split sizes, resampling strategy, fraud:non-fraud before/after, Random Forest parameters.
+- Training runs table: version, dataset, rows, F1, precision, recall, PR-AUC, trained, Activate/Delete.
+- Dataset schema table and CSV template download.
+- Train modal: rows and fraud-rate inputs.
+- Upload modal: drag/drop CSV area, file validation, activate checkbox, upload progress bar. Show inline errors for wrong type, empty, oversized.
+- Charts must have empty/error fallbacks and table alternatives where practical.
+
+17. Users
+- Search, role chips (Everyone, Customers, Admins, Simulated), user table with avatar/name/email, role badge, account number, balance, last sign-in, active switch, delete.
+- Add-user modal: name, email, role, home city (customers only), temporary password.
+- Prevent deleting/deactivating yourself.
+
+18. Reports
+- New-report card: from/to dates, quick ranges (Today, Last 7 days, Last 30 days), status filter, PDF/CSV radio cards, Generate report.
+- Generated reports table: period, status filter, creator, format badge, rows, created, Download/Delete.
+- Client-side date validation; deletion confirmation; empty state.
+- PDF means summary + table; CSV means raw rows.
+
+JS ARCHITECTURE
+
+Use this structure and keep modules focused:
+
+app/static/js/
+- boot.js
+- main.js (shared init + dynamic page import based on body[data-page])
+- api.js (fetch wrapper, CSRF, ApiError, upload with progress)
+- animations.js (Lenis, GSAP defaults, reveals, count-up, stagger, tab pills)
+- navigation.js (navbar, topbar, mobile menu, drawer, clickable rows, auto-submit filters)
+- forms.js (validation rules, inline errors, shake, loading, strength meter, password toggle, confirm submit)
+- components/: toast.js, modal.js, dropdown.js, micro.js, network-scene.js, charts.js, live-feed.js, bell.js, time.js
+- pages/: landing.js, send.js, beneficiaries.js, notifications.js, profile.js, admin-overview.js, admin-stream.js, admin-model.js, admin-users.js, admin-reports.js, admin-transaction.js
+
+main.js initialises shared behaviour, then dynamically imports the module for the current page. A failed page module must not break shared behaviour; log it and continue.
+
+Use small, reusable helpers for money, percent, escapeHtml, relativeTime, and local-time rewriting. Never inject unescaped API data into innerHTML.
+
+DATA / API ASSUMPTIONS
+
+Build against these behaviours:
+- POST /api/transactions returns a transaction with reference, status, amount, counterparty_name, stream_backend, stream_partition, stream_offset, prediction, fraud_probability, threshold, detection_ms, risk_factors, otp, verification_status, decision_reason.
+- GET /api/transactions/<ref> returns { transaction, balance, otp_message }.
+- POST /api/transactions/<ref>/verify returns result: verified | wrong | expired, plus transaction and balance.
+- POST /api/transactions/<ref>/reject blocks the payment.
+- Notifications, beneficiaries, devices, admin overview, live feed, stream health, simulator, model train/upload/activate/delete, users, transaction block, and reports all use JSON APIs with the error shape above.
+- Admin overview supports ?range=24h|7d|30d|all and ?tz=offset.
+- Admin live feed supports after, after_log, and watch query parameters.
+
+RESPONSIVE, ACCESSIBILITY, QUALITY
+
+- Mobile-first; test 360, 390, 768, 1024, 1280, and 1440 widths. No horizontal page overflow.
+- Admin and customer navigation collapse to drawer/tab bar on mobile.
+- Full keyboard access: visible focus rings, logical tab order, focus trapping in modals, Escape to close menus/modals, aria-expanded/selected/current, labels on icon buttons.
+- Respect prefers-reduced-motion: disable non-essential animation, Lenis smoothing, 3D animation, count-ups, and page transitions.
+- Provide loading skeletons, empty states, error states, and retry paths for every data surface.
+- All interactive controls must do something real; no dead buttons or placeholder actions.
+- No console errors. No third-party network requests at runtime.
+- Verify forms, filters, modals, dropdowns, OTP flow, live polling, chart rendering, and mobile navigation in a real browser.
+
+DELIVERABLES
+
+Produce complete files, not sketches:
+- tailwind.config.js with the tokens above.
+- frontend/app.css with fonts, base styles, component classes, utilities, reveal rules, and reduced-motion rules.
+- frontend/copy-vendor.js to copy GSAP, ScrollTrigger, Lenis, Three.js, Chart.js, and the three font families into app/static/vendor.
+- base.html and layouts/public.html, layouts/auth.html, layouts/app.html.
+- components/icons.html, components/brand.html, components/ui.html, components/txn.html.
+- All templates listed under Pages.
+- All JS modules listed under JS Architecture.
+- package.json scripts: build:css, watch:css, vendor, build.
+- A short README section explaining how to rebuild the CSS and re-vendor libraries.
+
+The result should look and feel like a real fraud-operations product used by a bank: calm, precise, fast, accessible, and visibly trustworthy.

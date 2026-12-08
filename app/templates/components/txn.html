@@ -1,0 +1,72 @@
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import status_badge, txn_icon, local_time %}
+
+{# One row in a customer's transaction list #}
+{% macro txn_row(txn) -%}
+<a href="{{ url_for('customer.transaction_detail', reference=txn.reference) }}" class="group flex items-center gap-4 px-5 py-4 transition-colors duration-150 hover:bg-paper/70 sm:px-6">
+  {{ txn_icon(txn) }}
+  <div class="min-w-0 flex-1">
+    <p class="truncate font-semibold">{{ txn.counterparty_name }}</p>
+    <p class="caption truncate">{{ txn.txn_type|titleize }} · {{ local_time(txn.created_at) }}</p>
+  </div>
+  <div class="hidden sm:block">{{ status_badge(txn.status) }}</div>
+  <div class="text-right">
+    <p class="num font-semibold {{ 'text-ink-faint line-through' if txn.status in ['blocked', 'failed'] }}">−{{ txn.amount|money }}</p>
+    <div class="mt-1 sm:hidden">{{ status_badge(txn.status) }}</div>
+  </div>
+  {{ icon('chevron-right', 'hidden h-4 w-4 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5 sm:block') }}
+</a>
+{%- endmacro %}
+
+{% set NOTE_STYLE = {
+  'fraud_alert': ('bg-warn-soft text-warn', 'alert'),
+  'otp': ('bg-info-soft text-info', 'key'),
+  'approved': ('bg-good-soft text-good', 'check'),
+  'blocked': ('bg-bad-soft text-bad', 'ban'),
+  'info': ('bg-sunken text-ink-soft', 'info')
+} %}
+{% macro note_icon(kind) -%}
+  {% set s = NOTE_STYLE.get(kind, NOTE_STYLE['info']) %}
+  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl {{ s[0] }}">{{ icon(s[1]) }}</span>
+{%- endmacro %}
+
+{# The pipeline trail for one transaction (customer and admin detail pages) #}
+{% macro trail(txn, notes) -%}
+<ol class="timeline">
+  <li class="timeline-item"><span class="timeline-dot is-info"></span>
+    <p class="font-semibold">Submitted</p>
+    <p class="caption">{{ local_time(txn.created_at, 'full') }} · {{ txn.channel|titleize }} · {{ txn.city }}</p></li>
+  {% if txn.stream_backend %}
+  <li class="timeline-item"><span class="timeline-dot is-info"></span>
+    <p class="font-semibold">Streamed through Apache Kafka</p>
+    {% if txn.stream_offset is not none %}<p class="caption num">partition {{ txn.stream_partition }} · offset {{ txn.stream_offset }}</p>{% endif %}</li>
+  {% endif %}
+  {% if txn.prediction %}
+  <li class="timeline-item"><span class="timeline-dot {{ 'is-warn' if txn.prediction == 'suspicious' else 'is-good' }}"></span>
+    <p class="font-semibold">Scored {{ 'suspicious' if txn.prediction == 'suspicious' else 'non-fraud' }} by the Random Forest</p>
+    <p class="caption">Fraud probability <span class="num">{{ txn.fraud_probability|percent }}</span> against a threshold of <span class="num">{{ txn.threshold|percent(0) }}</span>{% if txn.detection_ms is not none %} · decided in <span class="num">{{ txn.detection_ms }} ms</span>{% endif %}</p></li>
+  {% endif %}
+  {% for note in notes if note.kind in ['fraud_alert', 'otp'] %}
+  <li class="timeline-item"><span class="timeline-dot is-warn"></span>
+    <p class="font-semibold">{{ 'Fraud alert sent to customer' if note.kind == 'fraud_alert' else 'Transaction paused · OTP issued' }}</p>
+    <p class="caption">{{ local_time(note.created_at, 'full') }}</p></li>
+  {% endfor %}
+  {% set challenge = txn.active_challenge %}
+  {% if challenge and challenge.status != 'pending' %}
+  <li class="timeline-item"><span class="timeline-dot {{ 'is-good' if challenge.status == 'verified' else 'is-bad' }}"></span>
+    <p class="font-semibold">OTP {{ {'verified': 'verified', 'failed': 'verification failed', 'expired': 'expired'}[challenge.status] }}</p>
+    <p class="caption">{{ challenge.attempts }} of {{ challenge.max_attempts }} attempts used · {{ local_time(challenge.resolved_at, 'full') }}</p></li>
+  {% endif %}
+  {% if txn.is_final %}
+  <li class="timeline-item"><span class="timeline-dot {{ 'is-good' if txn.status == 'approved' else 'is-bad' }}"></span>
+    <p class="font-semibold">{{ {'approved': 'Approved and completed', 'blocked': 'Blocked', 'failed': 'Failed'}[txn.status] }}</p>
+    <p class="caption">{{ txn.decision_reason }} · {{ local_time(txn.completed_at, 'full') }}</p></li>
+  {% elif txn.status == 'pending_otp' %}
+  <li class="timeline-item"><span class="timeline-dot is-warn animate-pulse-dot"></span>
+    <p class="font-semibold">Waiting for the customer's OTP</p>
+    <p class="caption">Blocks automatically when the code expires.</p></li>
+  {% else %}
+  <li class="timeline-item"><span class="timeline-dot is-info animate-pulse-dot"></span><p class="font-semibold">Waiting in the stream</p></li>
+  {% endif %}
+</ol>
+{%- endmacro %}

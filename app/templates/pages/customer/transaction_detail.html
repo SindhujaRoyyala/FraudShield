@@ -1,0 +1,58 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import status_badge, local_time %}
+{% from "components/txn.html" import trail %}
+{% block title %}{{ txn.reference }}{% endblock %}
+{% block page_id %}customer-transaction{% endblock %}
+{% block breadcrumbs %}<a href="{{ url_for('customer.transactions') }}">Transactions</a>{{ icon('chevron-right', 'h-3.5 w-3.5') }}<span class="num" aria-current="page">{{ txn.reference }}</span>{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-start justify-between gap-4" data-reveal-load>
+  <div>
+    <p class="eyebrow">{{ txn.txn_type|titleize }}</p>
+    <h1 class="mt-2 font-display text-[2.75rem] leading-none tracking-[-0.02em] sm:text-[3.5rem]">{{ txn.amount|money }}</h1>
+    <p class="mt-3 text-ink-muted">to <span class="font-semibold text-ink">{{ txn.counterparty_name }}</span> · <span class="num">•••• {{ txn.counterparty_account[-4:] }}</span></p>
+  </div>
+  <div class="flex items-center gap-2">
+    {{ status_badge(txn.status) }}
+    {% if txn.status == 'pending_otp' %}<a href="{{ url_for('customer.send', resume=txn.reference) }}" class="btn btn-primary btn-sm">Verify now</a>{% endif %}
+  </div>
+</div>
+
+{% if txn.status == 'blocked' %}
+<div class="alert alert-bad mt-6" data-reveal-load>{{ icon('ban') }}<span><strong>This payment was blocked.</strong> {{ txn.decision_reason }}. No money left your account.</span></div>
+{% elif txn.status == 'pending_otp' %}
+<div class="alert alert-warn mt-6" data-reveal-load>{{ icon('clock') }}<span><strong>Paused for verification.</strong> Enter the one-time code before it expires, or the payment is blocked automatically.</span></div>
+{% endif %}
+
+<div class="mt-6 grid items-start gap-5 lg:grid-cols-[1.1fr_.9fr]">
+  <section class="card" data-reveal-load aria-labelledby="trail-title">
+    <div class="card-head"><h2 id="trail-title" class="h-section">What happened</h2></div>
+    <div class="card-pad">{{ trail(txn, notes) }}</div>
+  </section>
+
+  <div class="space-y-5">
+    <section class="card" data-reveal-load aria-labelledby="details-title">
+      <div class="card-head"><h2 id="details-title" class="h-section">Details</h2></div>
+      <dl class="dl card-pad">
+        <dt>Reference</dt><dd class="num">{{ txn.reference }}</dd>
+        <dt>Date</dt><dd>{{ local_time(txn.created_at, 'full') }}</dd>
+        <dt>Beneficiary</dt><dd>{{ txn.counterparty_name }}</dd>
+        <dt>Channel</dt><dd>{{ txn.channel|titleize }}</dd>
+        <dt>Location</dt><dd>{{ txn.city }}</dd>
+        {% if txn.note %}<dt>Note</dt><dd>{{ txn.note }}</dd>{% endif %}
+        <dt>Outcome</dt><dd>{{ txn.decision_reason or 'In progress' }}</dd>
+      </dl>
+    </section>
+
+    {% if txn.risk_factors %}
+    <section class="card" data-reveal-load aria-labelledby="risk-title">
+      <div class="card-head"><h2 id="risk-title" class="h-section">What looked unusual</h2></div>
+      <ul class="card-pad space-y-2.5 text-sm">
+        {% for reason in txn.risk_factors %}<li class="flex items-start gap-2.5">{{ icon('alert', 'mt-0.5 h-4 w-4 shrink-0 text-warn') }}{{ reason }}</li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

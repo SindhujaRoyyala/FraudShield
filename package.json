@@ -1,0 +1,21 @@
+{
+  "name": "fraudshield-frontend",
+  "private": true,
+  "description": "Build tooling for FraudShield static assets (Tailwind CSS + vendored motion libraries).",
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i frontend/app.css -o app/static/css/app.css --minify",
+    "watch:css": "tailwindcss -c tailwind.config.js -i frontend/app.css -o app/static/css/app.css --watch",
+    "vendor": "node frontend/copy-vendor.js",
+    "build": "npm run vendor && npm run build:css"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17",
+    "gsap": "^3.12.5",
+    "lenis": "^1.1.18",
+    "three": "^0.170.0",
+    "chart.js": "^4.4.7",
+    "@fontsource-variable/inter-tight": "^5.1.0",
+    "@fontsource/instrument-serif": "^5.1.0",
+    "@fontsource-variable/jetbrains-mono": "^5.1.0"
+  }
+}

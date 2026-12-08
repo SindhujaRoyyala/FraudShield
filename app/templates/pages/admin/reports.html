@@ -1,0 +1,66 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import local_time, js_error %}
+{% block title %}Reports{% endblock %}
+{% block page_id %}admin-reports{% endblock %}
+{% block breadcrumbs %}<a href="{{ url_for('admin.overview') }}">Overview</a>{{ icon('chevron-right', 'h-3.5 w-3.5') }}<span aria-current="page">Reports</span>{% endblock %}
+
+{% block content %}
+<div data-reveal-load>
+  <p class="eyebrow">Reporting</p><h1 class="h-page mt-2">Reports</h1>
+  <p class="mt-2 max-w-2xl text-ink-muted">Generate a fraud-monitoring report for any period: a PDF with summary figures and the transaction list, or a CSV for further analysis.</p>
+</div>
+
+<div class="mt-6 grid items-start gap-4 xl:grid-cols-[1fr_1.6fr]">
+  <section class="card" data-reveal-load aria-labelledby="new-report-title">
+    <div class="card-head"><h2 id="new-report-title" class="h-section">New report</h2></div>
+    <form class="card-pad space-y-5" novalidate data-report-form>
+      <div class="grid gap-5 sm:grid-cols-2">
+        <div class="field"><label class="label" for="r-from">From</label><input class="input" id="r-from" name="date_from" type="date" required>{{ js_error('date_from') }}</div>
+        <div class="field"><label class="label" for="r-to">To</label><input class="input" id="r-to" name="date_to" type="date" required>{{ js_error('date_to') }}</div>
+      </div>
+      <div class="flex flex-wrap gap-2" aria-label="Quick ranges">
+        {% for days, label in [(1, 'Today'), (7, 'Last 7 days'), (30, 'Last 30 days')] %}<button type="button" class="chip" data-report-range="{{ days }}">{{ label }}</button>{% endfor %}
+      </div>
+      <div class="field"><label class="label" for="r-status">Status</label>
+        <select class="select" id="r-status" name="status">{% for value, label in status_filters %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>{{ js_error('status') }}</div>
+      <fieldset class="field">
+        <legend class="label">Format</legend>
+        <div class="grid grid-cols-2 gap-3">
+          {% for value, label, text in [('pdf', 'PDF', 'Summary and table'), ('csv', 'CSV', 'Every row, raw')] %}
+          <label class="relative flex cursor-pointer flex-col rounded-xl border border-line bg-surface p-4 transition duration-200 hover:border-ink/25 has-[:checked]:border-forest-600 has-[:checked]:bg-forest-50 has-[:checked]:shadow-ring">
+            <input type="radio" name="fmt" value="{{ value }}" class="sr-only" {{ 'checked' if loop.first }}>
+            <span class="font-semibold">{{ label }}</span><span class="caption">{{ text }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        {{ js_error('fmt') }}
+      </fieldset>
+      <div class="alert alert-bad" role="alert" data-form-error hidden>{{ icon('alert') }}<span></span></div>
+      <button type="submit" class="btn btn-primary w-full">{{ icon('file') }}Generate report</button>
+    </form>
+  </section>
+
+  <section class="card overflow-hidden" data-reveal-load aria-labelledby="history-title">
+    <div class="card-head"><h2 id="history-title" class="h-section">Generated reports</h2></div>
+    <div class="table-wrap {{ 'hidden' if not reports }}" data-report-table><table class="table">
+      <thead><tr><th>Report</th><th>Format</th><th class="text-right">Rows</th><th>Created</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody data-report-rows>
+        {% for report in reports %}
+        <tr data-report="{{ report.id }}">
+          <td><p class="font-semibold">{{ report.date_from.strftime('%d %b %Y') }} – {{ report.date_to.strftime('%d %b %Y') }}</p><p class="caption">{{ report.status_filter|titleize if report.status_filter else 'All statuses' }} · {{ report.created_by.full_name if report.created_by else '—' }}</p></td>
+          <td><span class="badge badge-neutral uppercase">{{ report.fmt }}</span></td>
+          <td class="td-num">{{ '{:,}'.format(report.row_count) }}</td>
+          <td class="whitespace-nowrap text-ink-muted">{{ local_time(report.created_at, 'relative') }}</td>
+          <td class="whitespace-nowrap text-right">
+            <a href="{{ url_for('admin.download_report', report_id=report.id) }}" class="btn btn-secondary btn-sm" data-no-transition>{{ icon('download') }}Download</a>
+            <button type="button" class="btn btn-ghost btn-icon h-8 w-8 hover:!bg-bad-soft hover:text-bad" data-report-delete aria-label="Delete report">{{ icon('trash') }}</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="empty {{ 'hidden' if reports }}" data-report-empty><div class="empty-icon">{{ icon('file', 'h-5 w-5') }}</div><h3>No reports yet</h3><p>Pick a period and a format to generate your first report.</p></div>
+  </section>
+</div>
+{% endblock %}

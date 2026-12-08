@@ -1,0 +1,280 @@
+{% extends "layouts/public.html" %}
+{% from "components/icons.html" import icon %}
+{% block title %}Real-time bank fraud detection and prevention{% endblock %}
+{% block page_id %}landing{% endblock %}
+
+{% block content %}
+{# ================================================================= HERO #}
+<section class="relative isolate overflow-hidden bg-forest-900 text-white">
+  <canvas class="absolute inset-0 -z-10 h-full w-full" data-network-scene data-density="150" aria-hidden="true"></canvas>
+  <div class="absolute inset-0 -z-10 bg-[radial-gradient(60%_60%_at_25%_40%,rgba(6,31,24,.92),rgba(6,31,24,.35)_70%,transparent)]"></div>
+  <div class="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-forest-900 to-transparent"></div>
+
+  <div class="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-36 sm:px-8 lg:grid-cols-[1.15fr_.85fr] lg:pb-28 lg:pt-44">
+    <div data-hero>
+      <p class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 py-1 pl-1 pr-3 text-xs font-medium text-white/80">
+        <span class="rounded-full bg-lime px-2 py-0.5 font-semibold text-forest-900">Batch D1</span>Intelligent Bank Transaction Fraud Detection &amp; Prevention
+      </p>
+      <h1 class="h-display mt-6 text-white">Stop fraud <em class="text-lime">before</em> the money moves.</h1>
+      <p class="mt-6 max-w-xl text-lg leading-8 text-white/70">Every bank transaction is streamed through Apache Kafka, scored by a Random Forest model, and — when it looks suspicious — paused behind an alert and a one-time passcode. Verified payments go through. Everything else is blocked.</p>
+      <div class="mt-9 flex flex-wrap items-center gap-3">
+        <a href="{{ url_for('main.home') if current_user.is_authenticated else url_for('auth.register') }}" class="btn btn-lime btn-lg" data-magnetic>{{ 'Open the app' if current_user.is_authenticated else 'Try the banking app' }} {{ icon('arrow-right', 'btn-arrow h-4 w-4') }}</a>
+        <a href="#workflow" class="btn btn-on-dark btn-lg">See how it works</a>
+      </div>
+      <dl class="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-white/10 pt-6 text-sm">
+        <div><dt class="text-white/45">Streaming</dt><dd class="mt-1 font-semibold">Apache Kafka</dd></div>
+        <div><dt class="text-white/45">Model</dt><dd class="mt-1 font-semibold">Random Forest</dd></div>
+        <div><dt class="text-white/45">Verification</dt><dd class="mt-1 font-semibold">OTP, {{ otp_ttl_seconds }} s window</dd></div>
+      </dl>
+    </div>
+
+    {# Decision card — an illustration of one flagged payment #}
+    <div class="relative mx-auto w-full max-w-sm lg:ml-auto" data-hero-card data-tilt>
+      <div class="absolute -inset-6 -z-10 rounded-[2.5rem] bg-lime/10 blur-3xl"></div>
+      <div class="rounded-3xl border border-white/10 bg-forest-950/80 p-5 shadow-pop backdrop-blur-md">
+        <div class="flex items-center justify-between">
+          <p class="eyebrow !text-white/45">Illustration · one payment</p>
+          <span class="badge bg-[#F6C768]/15 text-[#F6C768]">{{ icon('pause', 'h-3 w-3') }}Paused</span>
+        </div>
+        <p class="mt-5 text-sm text-white/55">Transfer to a new beneficiary</p>
+        <p class="num mt-1 text-4xl font-medium tracking-tight text-white">{{ currency }}1,48,000<span class="text-white/35">.00</span></p>
+        <div class="mt-5 rounded-2xl bg-white/5 p-4">
+          <div class="flex items-center justify-between text-xs text-white/55"><span>Fraud probability</span><span class="num text-[#F6C768]">above threshold</span></div>
+          <div class="relative mt-3 h-2 rounded-full bg-white/10">
+            <span class="absolute inset-y-0 left-0 w-[86%] origin-left rounded-full bg-gradient-to-r from-lime to-[#F6C768]" data-hero-meter></span>
+            <span class="absolute -top-1 bottom-[-4px] left-[61%] w-px bg-white/60"></span>
+          </div>
+          <ul class="mt-4 space-y-2 text-[0.8125rem] text-white/75">
+            <li class="flex items-center gap-2">{{ icon('alert', 'h-3.5 w-3.5 text-[#F6C768]') }}Amount far above this customer's usual</li>
+            <li class="flex items-center gap-2">{{ icon('alert', 'h-3.5 w-3.5 text-[#F6C768]') }}First payment to this beneficiary</li>
+            <li class="flex items-center gap-2">{{ icon('alert', 'h-3.5 w-3.5 text-[#F6C768]') }}Unrecognised device</li>
+          </ul>
+        </div>
+        <div class="mt-4 flex items-center justify-between rounded-2xl border border-white/10 px-4 py-3">
+          <div><p class="text-xs text-white/50">Enter the code we sent you</p>
+            <div class="mt-2 flex gap-1.5" aria-hidden="true">{% for d in '482913' %}<span class="num flex h-9 w-7 items-center justify-center rounded-lg bg-white/10 text-sm text-white" data-hero-digit>{{ d }}</span>{% endfor %}</div>
+          </div>
+          <span class="flex h-10 w-10 items-center justify-center rounded-full bg-lime text-forest-900" data-hero-check>{{ icon('check', 'h-5 w-5') }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="border-y border-white/10 bg-forest-950/60 py-4" aria-hidden="true">
+    <div class="mask-fade-x overflow-hidden">
+      <div class="flex w-max animate-marquee items-center gap-10 whitespace-nowrap font-mono text-xs uppercase tracking-[0.18em] text-white/45">
+        {% for _ in range(2) %}{% for item in ['Apache Kafka', 'Random Forest classifier', 'scikit-learn', 'SMOTE-ENN resampling', 'Fraud alerts', 'OTP verification', 'Automatic approval', 'Transaction blocking', 'SQLite storage', 'Flask'] %}
+        <span class="flex items-center gap-10">{{ item }}<span class="h-1 w-1 rounded-full bg-lime"></span></span>
+        {% endfor %}{% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ============================================================== WORKFLOW #}
+<section id="workflow" class="mx-auto max-w-6xl px-5 py-24 sm:px-8 lg:py-32">
+  <div class="max-w-2xl" data-reveal>
+    <p class="eyebrow">How it works</p>
+    <h2 class="h-title mt-4">One payment, followed from tap to verdict.</h2>
+    <p class="lede mt-5">The proposed workflow, end to end: streaming, prediction, alert, verification, approval or blocking, and storage.</p>
+  </div>
+
+  <div class="mt-16 grid gap-10 lg:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] lg:gap-20" data-story>
+    {# Sticky stage: one pane per step #}
+    <div class="hidden lg:block">
+      <div class="sticky top-28">
+        <div class="relative h-[27rem] overflow-hidden rounded-3xl bg-forest-900 p-7 text-white shadow-pop">
+          <div class="hairline-grid absolute inset-0 opacity-60"></div>
+          <div class="relative flex items-center justify-between">
+            <p class="eyebrow !text-white/45">Step <span data-story-count>1</span> of 7</p>
+            <div class="flex gap-1.5" aria-hidden="true">{% for i in range(7) %}<span class="h-1 w-6 rounded-full bg-white/15" data-story-tick></span>{% endfor %}</div>
+          </div>
+
+          <div class="relative mt-6 h-[20rem]">
+            <div class="absolute inset-0" data-story-pane>
+              <div class="rounded-2xl bg-white p-5 text-ink">
+                <p class="caption">Send money</p>
+                <p class="num mt-2 text-3xl font-medium">{{ currency }}48,000.00</p>
+                <div class="mt-4 flex items-center gap-3 rounded-xl bg-paper p-3"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-forest-100 text-xs font-bold text-forest-700">RV</span><div><p class="text-sm font-semibold">R. Verma</p><p class="caption">New beneficiary · •••• 7731</p></div></div>
+                <div class="btn btn-primary mt-4 w-full">Send {{ icon('arrow-right', 'h-4 w-4') }}</div>
+              </div>
+              <p class="mt-4 text-sm text-white/60">The simulated banking application collects the payment.</p>
+            </div>
+            <div class="absolute inset-0" data-story-pane>
+              <p class="num text-xs text-lime">topic: bank.transactions</p>
+              <div class="mt-3 space-y-2 font-mono text-[0.75rem] leading-5">
+                {% for offset, opacity in [(1041, 'opacity-30'), (1042, 'opacity-50'), (1043, 'opacity-100')] %}
+                <div class="rounded-xl border border-white/10 bg-white/5 p-3 {{ opacity }}"><span class="text-white/40">partition 0 · offset {{ offset }}</span><br>{"reference": "FS…{{ offset }}", "amount": {{ 48000 if loop.last else 1200 + loop.index * 640 }}, "channel": "mobile"}</div>
+                {% endfor %}
+              </div>
+              <p class="mt-4 text-sm text-white/60">Published to Kafka and consumed the moment it arrives.</p>
+            </div>
+            <div class="absolute inset-0" data-story-pane>
+              <p class="text-sm font-semibold">Random Forest · transaction features</p>
+              <div class="mt-4 space-y-3 text-[0.8125rem]">
+                {% for label, width in [('Amount vs. customer usual', 92), ('Share of balance used', 64), ('New beneficiary', 100), ('Transaction frequency', 22), ('Time of day', 30)] %}
+                <div><div class="flex justify-between text-white/65"><span>{{ label }}</span></div><div class="mt-1.5 h-1.5 rounded-full bg-white/10"><span class="block h-full rounded-full bg-lime" style="width: {{ width }}%"></span></div></div>
+                {% endfor %}
+              </div>
+              <div class="mt-5 flex items-center justify-between rounded-xl bg-white/5 px-4 py-3"><span class="text-sm text-white/65">Fraud probability</span><span class="num text-lg text-[#F6C768]">high</span></div>
+            </div>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center" data-story-pane>
+              <span class="flex h-16 w-16 items-center justify-center rounded-full bg-lime text-forest-900">{{ icon('check', 'h-8 w-8') }}</span>
+              <p class="mt-5 font-display text-3xl">Non-fraud</p>
+              <p class="mt-2 max-w-xs text-sm text-white/60">Below the decision threshold: approved automatically and completed — the customer notices nothing.</p>
+            </div>
+            <div class="absolute inset-0" data-story-pane>
+              <div class="rounded-2xl border border-[#F6C768]/30 bg-[#F6C768]/10 p-4">
+                <p class="flex items-center gap-2 text-sm font-semibold text-[#F6C768]">{{ icon('alert') }}Suspicious transaction detected</p>
+                <p class="mt-2 text-[0.8125rem] leading-5 text-white/70">{{ currency }}48,000.00 to R. Verma was flagged and paused.</p>
+              </div>
+              <div class="mt-3 rounded-2xl bg-white/5 p-4">
+                <p class="flex items-center gap-2 text-sm font-semibold">{{ icon('phone') }}Verification code</p>
+                <p class="mt-2 text-[0.8125rem] leading-5 text-white/70">Your verification code is <span class="num text-lime">482913</span>. It expires in {{ (otp_ttl_seconds // 60)|default(2) }} min.</p>
+              </div>
+              <p class="mt-4 text-sm text-white/60">Alert first, then pause, then the one-time passcode.</p>
+            </div>
+            <div class="absolute inset-0 grid grid-cols-2 gap-3" data-story-pane>
+              <div class="flex flex-col items-center justify-center rounded-2xl bg-white/5 p-4 text-center">
+                <span class="flex h-12 w-12 items-center justify-center rounded-full bg-lime text-forest-900">{{ icon('check', 'h-6 w-6') }}</span>
+                <p class="mt-4 text-sm font-semibold">Correct OTP</p><p class="mt-1 text-xs text-white/55">Approved and completed</p>
+              </div>
+              <div class="flex flex-col items-center justify-center rounded-2xl bg-white/5 p-4 text-center">
+                <span class="flex h-12 w-12 items-center justify-center rounded-full bg-[#FF9A85] text-forest-950">{{ icon('ban', 'h-6 w-6') }}</span>
+                <p class="mt-4 text-sm font-semibold">Wrong or expired</p><p class="mt-1 text-xs text-white/55">Blocked — no money moves</p>
+              </div>
+            </div>
+            <div class="absolute inset-0" data-story-pane>
+              <p class="num text-xs text-lime">sqlite · transactions</p>
+              <div class="mt-3 overflow-hidden rounded-xl border border-white/10 font-mono text-[0.6875rem]">
+                <div class="grid grid-cols-4 bg-white/10 px-3 py-2 text-white/50"><span>reference</span><span>prediction</span><span>verification</span><span>status</span></div>
+                {% for row in [('FS…1041', 'non_fraud', 'not_required', 'approved'), ('FS…1042', 'suspicious', 'verified', 'approved'), ('FS…1043', 'suspicious', 'expired', 'blocked')] %}
+                <div class="grid grid-cols-4 border-t border-white/10 px-3 py-2.5 text-white/80">{% for cell in row %}<span>{{ cell }}</span>{% endfor %}</div>
+                {% endfor %}
+              </div>
+              <p class="mt-4 text-sm text-white/60">Details, prediction, verification status and outcome are all persisted.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# Steps #}
+    <ol class="relative space-y-4 lg:space-y-0">
+      {% set steps = [
+        ('send', 'Customer transaction', 'A customer starts a payment in the simulated banking application: beneficiary, amount, type and location.'),
+        ('layers', 'Apache Kafka', 'The transaction is published to a Kafka topic, so detection starts in real time rather than in a nightly batch.'),
+        ('cpu', 'Random Forest model', 'A consumer builds the transaction features — amount, frequency, customer behaviour, history and risk indicators — and the model returns a fraud probability.'),
+        ('check-circle', 'Non-fraud: approve', 'Below the decision threshold the transaction is approved automatically and completed.'),
+        ('bell', 'Suspicious: alert, pause, OTP', 'At or above the threshold the customer is alerted first. The transaction is then paused and a one-time passcode is issued.'),
+        ('key', 'Verify or block', 'The correct OTP releases the payment. A wrong, invalid or expired OTP blocks it.'),
+        ('database', 'Store in SQLite', 'Transaction details, the prediction result and the verification status are stored for every transaction.')
+      ] %}
+      {% for icon_name, title, text in steps %}
+      <li class="flex gap-5 rounded-2xl border border-line bg-surface p-5 transition-colors duration-300 lg:min-h-[52vh] lg:items-center lg:border-0 lg:bg-transparent lg:p-0" data-story-step>
+        <div class="lg:max-w-md">
+          <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest-700 text-lime">{{ icon(icon_name, 'h-5 w-5') }}</span>
+          <p class="num mt-5 text-xs text-ink-faint">0{{ loop.index }}</p>
+          <h3 class="mt-1 font-display text-[1.75rem] leading-tight lg:text-[2.25rem]">{{ title }}</h3>
+          <p class="mt-3 leading-7 text-ink-muted">{{ text }}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+
+{# ============================================================== FEATURES #}
+<section id="features" class="bg-sunken/60 py-24 lg:py-32">
+  <div class="mx-auto max-w-6xl px-5 sm:px-8">
+    <div class="flex flex-col justify-between gap-6 md:flex-row md:items-end" data-reveal>
+      <div class="max-w-2xl">
+        <p class="eyebrow">What the project adds</p>
+        <h2 class="h-title mt-4">Detection is only half the job. This system also responds.</h2>
+      </div>
+      <a href="{{ url_for('main.research_page') }}" class="btn btn-secondary shrink-0">Compare with the base paper {{ icon('arrow-up-right', 'btn-arrow h-4 w-4') }}</a>
+    </div>
+
+    {% set feature_icons = ['zap', 'cpu', 'bell', 'key', 'check-circle', 'ban', 'database', 'git-branch'] %}
+    <div class="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-reveal-group>
+      {% for title, text in research.PROPOSED_FEATURES %}
+      <article class="card card-hover spotlight p-6 {{ 'lg:col-span-2 bg-forest-900 !border-forest-900 text-white' if loop.index in [1, 8] }}" data-spotlight data-reveal-item>
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl {{ 'bg-lime text-forest-900' if loop.index in [1, 8] else 'bg-forest-50 text-forest-700' }}">{{ icon(feature_icons[loop.index0], 'h-5 w-5') }}</span>
+        <h3 class="mt-5 text-[1.0625rem] font-semibold tracking-[-0.01em] {{ 'text-white' if loop.index in [1, 8] }}">{{ title }}</h3>
+        <p class="mt-2 text-sm leading-6 {{ 'text-white/65' if loop.index in [1, 8] else 'text-ink-muted' }}">{{ text }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{# ================================================================= MODEL #}
+<section id="model" class="mx-auto max-w-6xl px-5 py-24 sm:px-8 lg:py-32">
+  <div class="grid gap-12 lg:grid-cols-[.9fr_1.1fr] lg:gap-20">
+    <div data-reveal>
+      <p class="eyebrow">The model</p>
+      <h2 class="h-title mt-4">A Random Forest, measured honestly.</h2>
+      <p class="lede mt-5">The classifier is trained with a stratified split, SMOTE-ENN resampling on the training data only, and a decision threshold tuned on validation data before the test set is touched.</p>
+      <div class="alert alert-neutral mt-8">{{ icon('info') }}<span>No banking dataset was supplied with the project, so the default model is trained on synthetic bank-transaction data. These figures describe that data — not real-world performance. An administrator can retrain on a real labelled CSV.</span></div>
+    </div>
+
+    {% if run %}
+    {% set test = run.metrics.test %}
+    <div data-reveal>
+      <div class="card overflow-hidden">
+        <div class="card-head">
+          <div><p class="h-section">Active model · <span class="num font-normal text-ink-muted">{{ run.version }}</span></p><p class="caption mt-0.5">Held-out test split · {{ run.metrics.splits.test|default(0) }} transactions</p></div>
+          <span class="badge badge-good badge-dot badge-live">Live</span>
+        </div>
+        <dl class="grid grid-cols-2 gap-px bg-line sm:grid-cols-3">
+          {% for label, value, suffix in [('Accuracy', test.accuracy * 100, '%'), ('Precision', test.precision * 100, '%'), ('Recall', test.recall * 100, '%'), ('F1-score', test.f1 * 100, '%'), ('PR-AUC', test.pr_auc * 100, '%'), ('Decision threshold', run.threshold * 100, '%')] %}
+          <div class="bg-surface p-5 sm:p-6">
+            <dt class="caption">{{ label }}</dt>
+            <dd class="mt-2 font-display text-[2.5rem] leading-none"><span data-countup="{{ '%.1f'|format(value) }}" data-decimals="1">{{ '%.1f'|format(value) }}</span><span class="text-xl text-ink-muted">{{ suffix }}</span></dd>
+          </div>
+          {% endfor %}
+        </dl>
+        <p class="border-t border-line bg-paper/60 px-5 py-3 text-xs leading-5 text-ink-muted sm:px-6">Trained on {{ run.dataset_label }} · {{ '{:,}'.format(run.rows_total) }} rows · {{ run.fraud_rate|percent }} fraud.</p>
+      </div>
+    </div>
+    {% else %}
+    <div class="card" data-reveal>
+      <div class="empty"><div class="empty-icon">{{ icon('cpu', 'h-5 w-5') }}</div><h3>No model trained yet</h3><p>Run <span class="kbd">python manage.py setup</span> to train the first model.</p></div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{# ================================================================== TEAM #}
+<section class="bg-forest-900 py-24 text-white lg:py-28">
+  <div class="mx-auto grid max-w-6xl gap-12 px-5 sm:px-8 lg:grid-cols-[1fr_1.2fr]">
+    <div data-reveal>
+      <p class="eyebrow !text-lime">The team</p>
+      <h2 class="h-title mt-4 text-white">{{ research.TEAM.batch }}</h2>
+      <p class="mt-5 max-w-md leading-7 text-white/65">Under the esteemed guidance of<br><span class="font-semibold text-white">{{ research.TEAM.guide }}</span></p>
+    </div>
+    <ul class="grid gap-3 sm:grid-cols-2" data-reveal-group>
+      {% for roll, name in research.TEAM.members %}
+      <li class="spotlight rounded-2xl border border-white/10 bg-white/5 p-5" data-spotlight data-reveal-item>
+        <p class="num text-xs text-lime">{{ roll }}</p>
+        <p class="mt-2 text-lg font-semibold">{{ name }}</p>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+{# =================================================================== CTA #}
+<section class="mx-auto max-w-6xl px-5 py-24 sm:px-8">
+  <div class="grid items-center gap-8 rounded-3xl border border-line bg-surface p-8 shadow-card sm:p-12 lg:grid-cols-[1.3fr_.7fr]" data-reveal>
+    <div>
+      <h2 class="h-title">Send a risky payment and watch it get caught.</h2>
+      <p class="lede mt-4 max-w-xl">Open a simulated account, pay a brand-new beneficiary most of your balance, and follow the alert, the OTP and the verdict live.</p>
+    </div>
+    <div class="flex flex-col gap-3 lg:items-end">
+      <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg w-full sm:w-auto" data-magnetic>Open an account {{ icon('arrow-right', 'btn-arrow h-4 w-4') }}</a>
+      <a href="{{ url_for('auth.login') }}" class="btn btn-secondary btn-lg w-full sm:w-auto">Sign in</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

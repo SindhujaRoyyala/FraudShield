@@ -1,0 +1,52 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import empty, pagination, local_time %}
+{% from "components/txn.html" import note_icon %}
+{% block title %}Alerts{% endblock %}
+{% block page_id %}customer-notifications{% endblock %}
+{% block breadcrumbs %}<a href="{{ url_for('customer.dashboard') }}">Overview</a>{{ icon('chevron-right', 'h-3.5 w-3.5') }}<span aria-current="page">Alerts</span>{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-4" data-reveal-load>
+  <div><p class="eyebrow">Secure inbox</p><h1 class="h-page mt-2">Alerts</h1>
+    <p class="mt-2 max-w-xl text-ink-muted">Fraud alerts, verification codes and payment outcomes. Codes are hidden once used or expired.</p></div>
+  <button type="button" class="btn btn-secondary" data-read-all {{ 'disabled' if not unread_notifications }}>{{ icon('check') }}Mark all read</button>
+</div>
+
+<div class="mt-6 flex flex-wrap gap-2" data-reveal-load role="tablist" aria-label="Filter alerts">
+  {% for value, label in [('', 'All'), ('fraud_alert', 'Fraud alerts'), ('otp', 'Codes'), ('approved', 'Approved'), ('blocked', 'Blocked')] %}
+  <a href="{{ url_for('customer.notifications', kind=value) if value else url_for('customer.notifications') }}" class="chip {{ 'is-active' if kind == value }}" role="tab" aria-selected="{{ 'true' if kind == value else 'false' }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+<section class="card mt-4 overflow-hidden" data-reveal-load>
+  {% if page.items %}
+  <ul class="divide-list" data-notification-list>
+    {% for note in page.items %}
+    <li class="group flex gap-4 px-5 py-4 transition-colors sm:px-6 {{ '' if note.is_read else 'bg-lime-soft/30' }}" data-notification="{{ note.id }}" data-read="{{ 1 if note.is_read else 0 }}">
+      {{ note_icon(note.kind) }}
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p class="font-semibold">{{ note.title }}</p>
+          {% if not note.is_read %}<span class="h-1.5 w-1.5 rounded-full bg-forest-500" data-unread-marker aria-label="Unread"></span>{% endif %}
+        </div>
+        <p class="mt-0.5 text-sm leading-6 text-ink-muted">{{ note.body }}</p>
+        <p class="mt-1.5 flex flex-wrap items-center gap-x-3 text-xs text-ink-faint">
+          <span>{{ local_time(note.created_at, 'relative') }}</span>
+          {% if note.transaction %}<a class="num font-medium text-forest-600 hover:underline" href="{{ url_for('customer.transaction_detail', reference=note.transaction.reference) }}">{{ note.transaction.reference }}</a>{% endif %}
+          {% if note.email_status == 'sent' %}<span>Also e-mailed</span>{% endif %}
+        </p>
+      </div>
+      <div class="flex shrink-0 items-start gap-1">
+        {% if not note.is_read %}<button type="button" class="btn btn-ghost btn-icon h-8 w-8" data-mark-read aria-label="Mark as read" title="Mark as read">{{ icon('check') }}</button>{% endif %}
+        <button type="button" class="btn btn-ghost btn-icon h-8 w-8 text-ink-muted hover:!bg-bad-soft hover:text-bad" data-delete-notification aria-label="Delete alert" title="Delete">{{ icon('trash') }}</button>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {{ pagination(page, 'customer.notifications') }}
+  {% else %}
+    {{ empty('inbox', 'Nothing here', 'When a payment is flagged, verified or blocked you will see it here.') }}
+  {% endif %}
+</section>
+{% endblock %}

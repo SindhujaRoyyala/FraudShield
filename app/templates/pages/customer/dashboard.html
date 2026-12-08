@@ -1,0 +1,97 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import empty, local_time %}
+{% from "components/txn.html" import txn_row, note_icon %}
+{% block title %}Overview{% endblock %}
+{% block page_id %}customer-dashboard{% endblock %}
+{% block breadcrumbs %}<span aria-current="page">Overview</span>{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-4" data-reveal-load>
+  <div>
+    <p class="eyebrow">Your account</p>
+    <h1 class="h-page mt-2">Hello, {{ current_user.first_name }}</h1>
+  </div>
+  <a href="{{ url_for('customer.send') }}" class="btn btn-primary" data-magnetic>{{ icon('send') }}Send money</a>
+</div>
+
+{% if pending %}
+<section class="mt-6 overflow-hidden rounded-2xl border border-warn/30 bg-warn-soft" aria-labelledby="pending-title" data-reveal-load>
+  <div class="flex items-center gap-3 px-5 py-4 sm:px-6">
+    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-warn text-white">{{ icon('alert') }}</span>
+    <div><h2 id="pending-title" class="font-semibold text-ink">{{ pending|length }} payment{{ 's' if pending|length > 1 }} paused for your verification</h2>
+      <p class="caption">Enter the one-time code to release it, or reject it if it wasn't you.</p></div>
+  </div>
+  <ul class="divide-y divide-warn/20 border-t border-warn/20 bg-surface/70">
+    {% for txn in pending %}
+    <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-6">
+      <div><p class="font-semibold">{{ txn.amount|money }} to {{ txn.counterparty_name }}</p><p class="caption num">{{ txn.reference }}</p></div>
+      <a href="{{ url_for('customer.send', resume=txn.reference) }}" class="btn btn-primary btn-sm">Verify now {{ icon('arrow-right', 'btn-arrow h-3.5 w-3.5') }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<div class="mt-6 grid gap-5 lg:grid-cols-[1.25fr_.75fr]">
+  <section class="spotlight relative overflow-hidden rounded-3xl bg-forest-900 p-6 text-white sm:p-8" data-spotlight data-reveal-load aria-label="Balance">
+    <div class="grain absolute inset-0 opacity-70"></div>
+    <div class="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-lime/15 blur-3xl"></div>
+    <div class="relative">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-sm text-white/55">Available balance</p>
+          <p class="mt-3 font-display text-[3.25rem] leading-none tracking-[-0.02em] sm:text-[4rem]"><span class="text-white/45">{{ currency }}</span><span data-countup="{{ '%.2f'|format(account.balance) }}" data-decimals="2" data-balance>{{ '{:,.2f}'.format(account.balance) }}</span></p>
+        </div>
+        <span class="badge bg-white/10 text-white">{{ icon('shield', 'h-3 w-3 text-lime') }}Protected</span>
+      </div>
+      <dl class="mt-10 grid grid-cols-2 gap-6 border-t border-white/10 pt-6 text-sm sm:grid-cols-4">
+        <div><dt class="text-white/45">Account</dt><dd class="num mt-1">{{ account.masked_number }}</dd></div>
+        <div><dt class="text-white/45">IFSC</dt><dd class="num mt-1">{{ account.ifsc }}</dd></div>
+        <div><dt class="text-white/45">Home city</dt><dd class="mt-1 font-medium">{{ account.home_city }}</dd></div>
+        <div><dt class="text-white/45">Sent this month</dt><dd class="num mt-1">{{ summary.spent_this_month|money }}</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="card card-pad flex flex-col" data-reveal-load aria-labelledby="protection-title">
+    <h2 id="protection-title" class="h-section">Fraud protection</h2>
+    <p class="caption mt-1">Every payment you make is scored before money moves.</p>
+    <dl class="mt-6 grid flex-1 grid-cols-3 gap-3">
+      {% for label, value, tone in [('Approved', summary.approved, 'text-good'), ('Awaiting OTP', summary.pending, 'text-warn'), ('Blocked', summary.blocked, 'text-bad')] %}
+      <div class="rounded-2xl bg-paper p-4">
+        <dd class="font-display text-[2.25rem] leading-none {{ tone if value else 'text-ink' }}" data-countup="{{ value }}">{{ value }}</dd>
+        <dt class="caption mt-2">{{ label }}</dt>
+      </div>
+      {% endfor %}
+    </dl>
+    <a href="{{ url_for('customer.profile') }}#devices" class="mt-5 inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold text-forest-600 hover:underline">Review trusted devices {{ icon('arrow-right', 'h-3.5 w-3.5') }}</a>
+  </section>
+</div>
+
+<div class="mt-5 grid gap-5 lg:grid-cols-[1.25fr_.75fr]">
+  <section class="card overflow-hidden" data-reveal aria-labelledby="recent-title">
+    <div class="card-head"><h2 id="recent-title" class="h-section">Recent transactions</h2><a href="{{ url_for('customer.transactions') }}" class="text-[0.8125rem] font-semibold text-forest-600 hover:underline">View all</a></div>
+    {% if recent %}
+    <div class="divide-list">{% for txn in recent %}{{ txn_row(txn) }}{% endfor %}</div>
+    {% else %}
+      {% call empty('send', 'No transactions yet', 'Your payments will appear here with their fraud-check outcome.') %}<a href="{{ url_for('customer.send') }}" class="btn btn-primary">Send your first payment</a>{% endcall %}
+    {% endif %}
+  </section>
+
+  <section class="card overflow-hidden" data-reveal aria-labelledby="alerts-title">
+    <div class="card-head"><h2 id="alerts-title" class="h-section">Latest alerts</h2><a href="{{ url_for('customer.notifications') }}" class="text-[0.8125rem] font-semibold text-forest-600 hover:underline">Inbox</a></div>
+    {% if alerts %}
+    <ul class="divide-list">
+      {% for note in alerts %}
+      <li class="flex gap-3 px-5 py-4 sm:px-6">{{ note_icon(note.kind) }}
+        <div class="min-w-0"><p class="text-sm font-semibold">{{ note.title }}</p><p class="caption line-clamp-2">{{ note.body }}</p><p class="mt-1 text-xs text-ink-faint">{{ local_time(note.created_at, 'relative') }}</p></div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      {{ empty('bell', 'All quiet', 'Fraud alerts and verification codes arrive here.') }}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import empty, pagination, status_badge, prediction_badge, risk_meter, local_time, avatar %}
+{% block title %}Transactions{% endblock %}
+{% block page_id %}admin-transactions{% endblock %}
+{% block breadcrumbs %}<a href="{{ url_for('admin.overview') }}">Overview</a>{{ icon('chevron-right', 'h-3.5 w-3.5') }}<span aria-current="page">Transactions</span>{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-4" data-reveal-load>
+  <div><p class="eyebrow">Monitoring</p><h1 class="h-page mt-2">Transactions</h1>
+    <p class="mt-2 text-ink-muted">{{ '{:,}'.format(page.total) }} transaction{{ '' if page.total == 1 else 's' }}{{ ' match your filters' if active_filters else ' through the pipeline' }}.</p></div>
+  <a href="{{ url_for('admin.export_transactions', **request.args.to_dict()) }}" class="btn btn-secondary" data-no-transition>{{ icon('download') }}Export CSV</a>
+</div>
+
+<section class="card mt-6 overflow-hidden" data-reveal-load>
+  <form method="get" class="grid gap-3 border-b border-line p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4 xl:grid-cols-[1.6fr_repeat(5,1fr)_auto]" data-filter-form>
+    <div class="input-affix sm:col-span-2 lg:col-span-4 xl:col-span-1"><span class="affix">{{ icon('search') }}</span>
+      <input class="input input-sm !pl-10" type="search" name="q" value="{{ filters.q }}" placeholder="Reference, customer, payee, account" aria-label="Search transactions"></div>
+    <select class="select input-sm" name="status" aria-label="Status" data-autosubmit>{% for value, label in status_filters %}<option value="{{ value }}" {{ 'selected' if filters.status == value }}>{{ label }}</option>{% endfor %}</select>
+    <select class="select input-sm" name="prediction" aria-label="Prediction" data-autosubmit>{% for value, label in prediction_filters %}<option value="{{ value }}" {{ 'selected' if filters.prediction == value }}>{{ label }}</option>{% endfor %}</select>
+    <select class="select input-sm" name="source" aria-label="Source" data-autosubmit>{% for value, label in source_filters %}<option value="{{ value }}" {{ 'selected' if filters.source == value }}>{{ label }}</option>{% endfor %}</select>
+    <input class="input input-sm" type="date" name="from" value="{{ filters.from.isoformat() if filters.from }}" aria-label="From date" data-autosubmit>
+    <input class="input input-sm" type="date" name="to" value="{{ filters.to.isoformat() if filters.to }}" aria-label="To date" data-autosubmit>
+    <div class="flex gap-2">
+      <button type="submit" class="btn btn-secondary btn-sm h-9 flex-1">{{ icon('filter') }}Apply</button>
+      {% if active_filters %}<a href="{{ url_for('admin.transactions') }}" class="btn btn-ghost btn-sm h-9">Clear</a>{% endif %}
+    </div>
+  </form>
+
+  {% if page.items %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Transaction</th><th>Customer</th><th class="text-right">Amount</th><th>Prediction</th><th>Risk</th><th>Status</th><th>When</th><th><span class="sr-only">Open</span></th></tr></thead>
+      <tbody>
+        {% for txn in page.items %}
+        <tr class="row-link" data-href="{{ url_for('admin.transaction_detail', reference=txn.reference) }}">
+          <td><a class="num font-semibold hover:underline" href="{{ url_for('admin.transaction_detail', reference=txn.reference) }}">{{ txn.reference }}</a>
+            <p class="caption">{{ txn.txn_type|titleize }} · {{ txn.channel }}{% if txn.source == 'simulator' %} · <span class="text-info">simulator</span>{% endif %}</p></td>
+          <td><div class="flex items-center gap-2.5">{{ avatar(txn.account.user.full_name, 'h-7 w-7 text-[0.625rem]') }}<div class="min-w-0"><p class="truncate font-medium">{{ txn.account.user.full_name }}</p><p class="caption truncate">→ {{ txn.counterparty_name }}</p></div></div></td>
+          <td class="td-num font-semibold">{{ txn.amount|money }}</td>
+          <td>{{ prediction_badge(txn.prediction) }}</td>
+          <td>{{ risk_meter(txn.fraud_probability, txn.threshold) }}</td>
+          <td>{{ status_badge(txn.status) }}</td>
+          <td class="whitespace-nowrap text-ink-muted">{{ local_time(txn.created_at, 'relative') }}</td>
+          <td class="text-right">{{ icon('chevron-right', 'inline h-4 w-4 text-ink-faint') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, 'admin.transactions') }}
+  {% elif active_filters %}
+    {% call empty('search', 'No matching transactions', 'Adjust or clear the filters to see more.') %}<a href="{{ url_for('admin.transactions') }}" class="btn btn-secondary">Clear filters</a>{% endcall %}
+  {% else %}
+    {% call empty('activity', 'No transactions yet', 'Run the stream simulator or make a payment as a customer to see the pipeline at work.') %}<a href="{{ url_for('admin.stream') }}" class="btn btn-primary">{{ icon('play') }}Open simulator</a>{% endcall %}
+  {% endif %}
+</section>
+{% endblock %}

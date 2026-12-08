@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/brand.html" import logo %}
+{% block theme_color %}#061F18{% endblock %}
+
+{% block layout %}
+<header class="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5" data-navbar>
+  <nav class="mx-auto flex h-14 max-w-6xl items-center justify-between rounded-full border border-white/10 bg-forest-900/70 pl-4 pr-2 backdrop-blur-md transition-[background-color,box-shadow,border-color] duration-300" data-navbar-inner aria-label="Primary">
+    {{ logo(dark=true) }}
+    <div class="hidden items-center gap-1 md:flex">
+      <a class="nav-link" href="{{ url_for('main.landing') }}#workflow">How it works</a>
+      <a class="nav-link" href="{{ url_for('main.landing') }}#features">Features</a>
+      <a class="nav-link" href="{{ url_for('main.landing') }}#model">Model</a>
+      <a class="nav-link {{ 'is-active' if request.endpoint == 'main.research_page' }}" href="{{ url_for('main.research_page') }}">Research</a>
+    </div>
+    <div class="flex items-center gap-1.5">
+      {% if current_user.is_authenticated %}
+        <a class="btn btn-lime btn-sm sm:h-10 sm:px-4 sm:text-sm" href="{{ url_for('main.home') }}">Open {{ 'console' if current_user.is_admin else 'my account' }} {{ icon('arrow-right', 'btn-arrow h-4 w-4') }}</a>
+      {% else %}
+        <a class="nav-link hidden sm:inline-flex" href="{{ url_for('auth.login') }}">Sign in</a>
+        <a class="btn btn-lime btn-sm sm:h-10 sm:px-4 sm:text-sm" href="{{ url_for('auth.register') }}">Open an account</a>
+      {% endif %}
+      <button type="button" class="btn btn-on-dark btn-icon md:hidden" data-mobile-menu-toggle aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">{{ icon('menu') }}</button>
+    </div>
+  </nav>
+</header>
+
+<div id="mobile-menu" class="fixed inset-0 z-40 hidden bg-forest-950 px-6 pb-10 pt-24 md:hidden" data-mobile-menu data-lenis-prevent>
+  <nav class="flex h-full flex-col" aria-label="Mobile">
+    <div class="flex flex-col gap-1">
+      {% for label, href in [('How it works', url_for('main.landing') ~ '#workflow'), ('Features', url_for('main.landing') ~ '#features'), ('Model', url_for('main.landing') ~ '#model'), ('Research', url_for('main.research_page'))] %}
+      <a href="{{ href }}" class="border-b border-white/10 py-4 font-display text-4xl text-white" data-mobile-menu-link>{{ label }}</a>
+      {% endfor %}
+    </div>
+    <div class="mt-auto grid gap-2">
+      {% if current_user.is_authenticated %}
+      <a class="btn btn-lime btn-lg" href="{{ url_for('main.home') }}">Open {{ 'console' if current_user.is_admin else 'my account' }}</a>
+      {% else %}
+      <a class="btn btn-lime btn-lg" href="{{ url_for('auth.register') }}">Open an account</a>
+      <a class="btn btn-on-dark btn-lg" href="{{ url_for('auth.login') }}">Sign in</a>
+      {% endif %}
+    </div>
+  </nav>
+</div>
+
+<main id="main">{% block content %}{% endblock %}</main>
+
+<footer class="bg-forest-950 text-white/60">
+  <div class="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
+    <div>
+      {{ logo(dark=true) }}
+      <p class="mt-4 max-w-sm text-sm leading-6">Intelligent Bank Transaction Fraud Detection and Prevention System — a final-year project by Batch D1, Department of CSE.</p>
+    </div>
+    <div>
+      <p class="eyebrow !text-white/40">Project</p>
+      <ul class="mt-4 space-y-2.5 text-sm">
+        <li><a class="transition-colors hover:text-white" href="{{ url_for('main.landing') }}#workflow">How it works</a></li>
+        <li><a class="transition-colors hover:text-white" href="{{ url_for('main.landing') }}#features">Features</a></li>
+        <li><a class="transition-colors hover:text-white" href="{{ url_for('main.research_page') }}">Research basis</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="eyebrow !text-white/40">Application</p>
+      <ul class="mt-4 space-y-2.5 text-sm">
+        <li><a class="transition-colors hover:text-white" href="{{ url_for('auth.login') }}">Sign in</a></li>
+        <li><a class="transition-colors hover:text-white" href="{{ url_for('auth.register') }}">Open an account</a></li>
+        <li><a class="transition-colors hover:text-white" href="{{ url_for('main.health') }}">Service health</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="border-t border-white/10">
+    <p class="mx-auto max-w-6xl px-5 py-5 text-xs sm:px-8">Academic demonstration. Accounts, balances and payments inside this application are simulated; no real money moves.</p>
+  </div>
+</footer>
+{% endblock %}

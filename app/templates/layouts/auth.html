@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/brand.html" import logo %}
+
+{% block layout %}
+<div class="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+  <main id="main" class="flex flex-col px-6 py-8 sm:px-12">
+    {{ logo() }}
+    <div class="mx-auto flex w-full max-w-[26rem] flex-1 flex-col justify-center py-10" data-hero>
+      {% block content %}{% endblock %}
+    </div>
+    <p class="caption">Academic demonstration — accounts and money here are simulated.</p>
+  </main>
+
+  <aside class="relative hidden overflow-hidden bg-forest-900 lg:block" aria-hidden="true">
+    <canvas class="absolute inset-0 h-full w-full" data-network-scene data-density="90"></canvas>
+    <div class="absolute inset-0 bg-gradient-to-t from-forest-950 via-forest-950/30 to-transparent"></div>
+    <div class="absolute inset-x-0 bottom-0 p-12">
+      <p class="eyebrow !text-lime">How every payment is protected</p>
+      <p class="mt-4 max-w-md font-display text-[2.5rem] leading-[1.05] text-white">Scored in real time. Paused if it looks wrong. Released only when it's really you.</p>
+      <ol class="mt-8 grid max-w-md gap-3 text-sm text-white/70">
+        {% for step in ['Streamed through Apache Kafka the moment you tap Send', 'Scored by a Random Forest fraud model', 'Suspicious? You get an alert and a one-time code', 'Wrong or expired code — the payment is blocked'] %}
+        <li class="flex items-start gap-3"><span class="num mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[0.6875rem] text-lime">{{ loop.index }}</span>{{ step }}</li>
+        {% endfor %}
+      </ol>
+    </div>
+  </aside>
+</div>
+{% endblock %}

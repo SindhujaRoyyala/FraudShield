@@ -1,0 +1,122 @@
+{% extends "layouts/public.html" %}
+{% from "components/icons.html" import icon %}
+{% block title %}Research basis{% endblock %}
+{% block page_id %}research{% endblock %}
+
+{% block content %}
+<section class="relative isolate overflow-hidden bg-forest-900 text-white">
+  <div class="hairline-grid absolute inset-0 -z-10 opacity-50"></div>
+  <div class="mx-auto max-w-6xl px-5 pb-20 pt-36 sm:px-8 lg:pt-44" data-hero>
+    <p class="eyebrow !text-lime">Research basis</p>
+    <h1 class="h-title mt-5 max-w-4xl text-white lg:text-[4rem]">From detecting fraud in a dataset to preventing it in a bank.</h1>
+    <p class="mt-6 max-w-2xl text-lg leading-8 text-white/70">{{ research.PROJECT_TITLE }} builds on a 2026 IEEE Access paper and closes the gap between a classification pipeline and a working transaction-response workflow.</p>
+  </div>
+</section>
+
+<section class="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
+  <div class="grid gap-6 lg:grid-cols-2" data-reveal-group>
+    <article class="card p-7 sm:p-9" data-reveal-item>
+      <span class="badge badge-neutral">Existing system · base paper</span>
+      <h2 class="mt-5 font-display text-[1.75rem] leading-tight">{{ research.BASE_PAPER.title }}</h2>
+      <p class="caption mt-3">{{ research.BASE_PAPER.authors }} · {{ research.BASE_PAPER.venue }} · DOI {{ research.BASE_PAPER.doi }}</p>
+      <p class="mt-5 leading-7 text-ink-muted">A hybrid pipeline: GraphSAGE produces relational embeddings from a transaction graph, which are concatenated with tabular features and classified by ANN, Random Forest and Gradient Boosting.</p>
+      <ol class="mt-6 flex flex-wrap items-center gap-2 text-[0.8125rem]">
+        {% for step in research.BASE_PAPER.workflow %}
+        <li class="flex items-center gap-2"><span class="rounded-full border border-line bg-paper px-3 py-1 font-medium">{{ step }}</span>{% if not loop.last %}{{ icon('arrow-right', 'h-3.5 w-3.5 text-ink-faint') }}{% endif %}</li>
+        {% endfor %}
+      </ol>
+      <p class="caption mt-6"><span class="font-semibold text-ink-soft">Dataset:</span> {{ research.BASE_PAPER.dataset }}.</p>
+    </article>
+
+    <article class="rounded-2xl bg-forest-900 p-7 text-white sm:p-9" data-reveal-item>
+      <span class="badge bg-lime text-forest-900">Proposed system · this project</span>
+      <h2 class="mt-5 font-display text-[1.75rem] leading-tight text-white">{{ research.PROJECT_TITLE }}</h2>
+      <p class="mt-5 leading-7 text-white/70">A simulated banking application sends transactions through Apache Kafka. A Random Forest predicts non-fraud or suspicious. Non-fraud is approved automatically; suspicious triggers an alert, a pause and OTP verification, ending in approval or blocking. Everything is stored in SQLite.</p>
+      <ol class="mt-6 flex flex-wrap items-center gap-2 text-[0.8125rem]">
+        {% for step in ['Customer transaction', 'Apache Kafka', 'Random Forest', 'Approve · or alert → OTP', 'Approve / block', 'SQLite'] %}
+        <li class="flex items-center gap-2"><span class="rounded-full border border-white/15 bg-white/5 px-3 py-1 font-medium">{{ step }}</span>{% if not loop.last %}{{ icon('arrow-right', 'h-3.5 w-3.5 text-white/40') }}{% endif %}</li>
+        {% endfor %}
+      </ol>
+      <a href="{{ url_for('main.landing') }}#workflow" class="btn btn-lime mt-8">Walk through the workflow {{ icon('arrow-right', 'btn-arrow h-4 w-4') }}</a>
+    </article>
+  </div>
+</section>
+
+<section class="bg-sunken/60 py-20 lg:py-28">
+  <div class="mx-auto grid max-w-6xl gap-12 px-5 sm:px-8 lg:grid-cols-[.8fr_1.2fr]">
+    <div data-reveal>
+      <p class="eyebrow">Limitations and research gap</p>
+      <h2 class="h-title mt-4">What the base paper leaves open.</h2>
+    </div>
+    <ol class="divide-list card" data-reveal-group>
+      {% for gap in research.RESEARCH_GAPS %}
+      <li class="flex items-start gap-4 px-5 py-4 sm:px-6" data-reveal-item><span class="num mt-0.5 text-xs text-ink-faint">0{{ loop.index }}</span><span class="leading-6">{{ gap }}</span></li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+
+<section class="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
+  <div class="max-w-2xl" data-reveal>
+    <p class="eyebrow">Results reported in the base paper</p>
+    <h2 class="h-title mt-4">Hybrid Random Forest was the paper's most balanced pipeline.</h2>
+    <p class="lede mt-5">Test-set performance on 23,634 e-commerce transactions, as reported by the authors. These are the paper's numbers on the paper's dataset — not measurements of this application.</p>
+  </div>
+  <div class="card mt-10 overflow-hidden" data-reveal>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Scenario</th><th>Classifier</th><th class="text-right">Accuracy</th><th class="text-right">F1-score</th><th class="text-right">PR-AUC</th></tr></thead>
+        <tbody>
+          {% for row in research.PAPER_RESULTS %}
+          <tr class="{{ 'bg-lime-soft/50 hover:!bg-lime-soft/60' if row.best }}">
+            <td class="text-ink-muted">{{ row.scenario }}</td>
+            <td class="font-semibold">{{ row.model }} {% if row.best %}<span class="badge badge-good ml-2">Best F1</span>{% endif %}</td>
+            <td class="td-num">{{ '%.4f'|format(row.accuracy) }}</td>
+            <td class="td-num">{{ '%.4f'|format(row.f1) }}{% if row.derived_f1 %}<sup>†</sup>{% endif %}</td>
+            <td class="td-num">{{ '%.4f'|format(row.pr_auc) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="border-t border-line bg-paper/60 px-5 py-3 text-xs leading-5 text-ink-muted sm:px-6">Source: Sarwosri et al., Section IV. † Derived from the paper's stated change of +0.0021 over the Scenario 1 value.</p>
+  </div>
+  {% if run %}
+  <p class="caption mt-4">For this application's own model metrics (measured on its own data), see the <a class="font-semibold text-forest-600 hover:underline" href="{{ url_for('main.landing') }}#model">model section</a>.</p>
+  {% endif %}
+</section>
+
+<section class="bg-forest-900 py-20 text-white lg:py-28">
+  <div class="mx-auto max-w-6xl px-5 sm:px-8">
+    <div class="max-w-2xl" data-reveal>
+      <p class="eyebrow !text-lime">Literature survey</p>
+      <h2 class="h-title mt-4 text-white">Five studies, one shared blind spot.</h2>
+      <p class="mt-5 text-lg leading-8 text-white/65">Existing methods mainly improve detection accuracy. None focuses on an integrated workflow of detection, customer verification and transaction prevention.</p>
+    </div>
+    <div class="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3" data-reveal-group>
+      {% for title, text in research.LITERATURE %}
+      <article class="spotlight rounded-2xl border border-white/10 bg-white/5 p-6" data-spotlight data-reveal-item>
+        <p class="num text-xs text-lime">0{{ loop.index }}</p>
+        <h3 class="mt-3 text-base font-semibold text-white">{{ title }}</h3>
+        <p class="mt-2 text-sm leading-6 text-white/65">{{ text }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
+  <div class="grid gap-12 lg:grid-cols-[.8fr_1.2fr]">
+    <div data-reveal>
+      <p class="eyebrow">Implementation notes</p>
+      <h2 class="h-title mt-4">Where this build makes its own decisions.</h2>
+      <p class="lede mt-5">Stated plainly, so nothing here is mistaken for a claim from the paper or the proposal.</p>
+    </div>
+    <dl class="divide-list card" data-reveal-group>
+      {% for term, text in research.IMPLEMENTATION_NOTES %}
+      <div class="grid gap-1 px-5 py-5 sm:grid-cols-[9rem_1fr] sm:gap-6 sm:px-6" data-reveal-item><dt class="font-semibold">{{ term }}</dt><dd class="leading-6 text-ink-muted">{{ text }}</dd></div>
+      {% endfor %}
+    </dl>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import status_badge, prediction_badge, local_time %}
+{% from "components/txn.html" import trail %}
+{% block title %}{{ txn.reference }}{% endblock %}
+{% block page_id %}admin-transaction{% endblock %}
+{% block breadcrumbs %}<a href="{{ url_for('admin.transactions') }}">Transactions</a>{{ icon('chevron-right', 'h-3.5 w-3.5') }}<span class="num" aria-current="page">{{ txn.reference }}</span>{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-start justify-between gap-4" data-reveal-load>
+  <div>
+    <p class="eyebrow">{{ txn.txn_type|titleize }} · {{ 'Simulator' if txn.source == 'simulator' else 'Banking app' }}</p>
+    <h1 class="mt-2 font-display text-[2.75rem] leading-none tracking-[-0.02em] sm:text-[3.5rem]">{{ txn.amount|money }}</h1>
+    <p class="mt-3 text-ink-muted"><span class="font-semibold text-ink">{{ txn.account.user.full_name }}</span> <span class="num">{{ txn.account.masked_number }}</span> → <span class="font-semibold text-ink">{{ txn.counterparty_name }}</span></p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    {{ prediction_badge(txn.prediction) }}{{ status_badge(txn.status) }}
+    {% if txn.status == 'pending_otp' %}<button type="button" class="btn btn-danger btn-sm" data-block-transaction="{{ txn.reference }}">{{ icon('ban') }}Block now</button>{% endif %}
+  </div>
+</div>
+
+<div class="mt-6 grid items-start gap-5 xl:grid-cols-[1fr_1fr]">
+  <div class="space-y-5">
+    {% if txn.fraud_probability is not none %}
+    <section class="rounded-3xl bg-forest-900 p-6 text-white sm:p-7" data-reveal-load aria-labelledby="score-title">
+      <div class="flex items-center justify-between"><h2 id="score-title" class="text-sm font-semibold text-white/60">Model score</h2><span class="num text-xs text-white/45">{{ txn.model_run.version if txn.model_run else 'model removed' }}</span></div>
+      <p class="mt-4 font-display text-[4rem] leading-none tracking-[-0.02em]"><span data-countup="{{ '%.1f'|format(txn.fraud_probability * 100) }}" data-decimals="1">{{ '%.1f'|format(txn.fraud_probability * 100) }}</span><span class="text-3xl text-white/45">%</span></p>
+      <p class="mt-2 text-sm text-white/60">fraud probability · decision threshold <span class="num text-white">{{ txn.threshold|percent(0) }}</span></p>
+      <div class="relative mt-6 h-2.5 rounded-full bg-white/10">
+        <span class="absolute inset-y-0 left-0 rounded-full {{ 'bg-[#F6C768]' if txn.prediction == 'suspicious' else 'bg-lime' }}" style="width: {{ (txn.fraud_probability * 100)|round(1) }}%" data-grow></span>
+        <span class="absolute -bottom-1.5 -top-1.5 w-0.5 rounded bg-white" style="left: {{ (txn.threshold * 100)|round(1) }}%" title="Threshold"></span>
+      </div>
+      <div class="mt-2 flex justify-between text-xs text-white/40"><span>0%</span><span>Threshold {{ txn.threshold|percent(0) }}</span><span>100%</span></div>
+      {% if txn.sim_is_fraud is not none %}
+      <p class="mt-5 rounded-xl bg-white/5 px-4 py-3 text-[0.8125rem] leading-5 text-white/70">Simulator scenario: <span class="font-semibold text-white">{{ 'fraud' if txn.sim_is_fraud else 'legitimate' }}</span> — the model's call was <span class="font-semibold {{ 'text-lime' if txn.sim_is_fraud == (txn.prediction == 'suspicious') else 'text-[#FF9A85]' }}">{{ 'correct' if txn.sim_is_fraud == (txn.prediction == 'suspicious') else ('a false positive' if txn.prediction == 'suspicious' else 'a miss') }}</span>.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="card" data-reveal-load aria-labelledby="trail-title">
+      <div class="card-head"><h2 id="trail-title" class="h-section">Pipeline trail</h2></div>
+      <div class="card-pad">{{ trail(txn, notes) }}</div>
+    </section>
+  </div>
+
+  <div class="space-y-5">
+    <section class="card" data-reveal-load aria-labelledby="details-title">
+      <div class="card-head"><h2 id="details-title" class="h-section">Details</h2></div>
+      <dl class="dl card-pad">
+        <dt>Reference</dt><dd class="num">{{ txn.reference }}</dd>
+        <dt>Created</dt><dd>{{ local_time(txn.created_at, 'full') }}</dd>
+        <dt>Customer</dt><dd>{{ txn.account.user.full_name }}{% if txn.account.user.is_simulated %} <span class="badge badge-info ml-1">Simulated persona</span>{% endif %}</dd>
+        <dt>Beneficiary</dt><dd>{{ txn.counterparty_name }} · <span class="num">•••• {{ txn.counterparty_account[-4:] }}</span></dd>
+        <dt>Channel / city</dt><dd>{{ txn.channel|titleize }} · {{ txn.city }} <span class="text-ink-muted">(home: {{ txn.account.home_city }})</span></dd>
+        <dt>Verification</dt><dd>{{ txn.verification_status|titleize }}</dd>
+        <dt>Decision</dt><dd>{{ txn.decision_reason or 'In progress' }}</dd>
+        {% if txn.note %}<dt>Note</dt><dd>{{ txn.note }}</dd>{% endif %}
+      </dl>
+    </section>
+
+    {% if txn.risk_factors %}
+    <section class="card" data-reveal-load aria-labelledby="risk-title">
+      <div class="card-head"><div><h2 id="risk-title" class="h-section">Risk indicators</h2><p class="caption mt-0.5">Read off the feature values to explain the alert; the decision itself is the model's.</p></div></div>
+      <ul class="card-pad space-y-2.5 text-sm">{% for reason in txn.risk_factors %}<li class="flex items-start gap-2.5">{{ icon('alert', 'mt-0.5 h-4 w-4 shrink-0 text-warn') }}{{ reason }}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+
+    {% if txn.features %}
+    <section class="card overflow-hidden" data-reveal aria-labelledby="features-title">
+      <div class="card-head"><h2 id="features-title" class="h-section">Model input features</h2></div>
+      <div class="table-wrap"><table class="table !min-w-0">
+        <thead><tr><th>Feature</th><th class="text-right">Value</th></tr></thead>
+        <tbody>{% for name, value in txn.features.items() %}
+          <tr><td><span class="num text-[0.8125rem]">{{ name }}</span><p class="caption">{{ feature_help.get(name, '') }}</p></td><td class="td-num">{{ value }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

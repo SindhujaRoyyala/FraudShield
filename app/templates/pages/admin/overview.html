@@ -1,0 +1,124 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% block title %}Overview{% endblock %}
+{% block page_id %}admin-overview{% endblock %}
+{% block breadcrumbs %}<span aria-current="page">Overview</span>{% endblock %}
+{% block vendor_scripts %}<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-4" data-reveal-load>
+  <div><p class="eyebrow">Fraud operations</p><h1 class="h-page mt-2">Overview</h1></div>
+  <div class="flex flex-wrap items-center gap-3">
+    <div class="tabs" role="tablist" aria-label="Time range" data-tabs>
+      <span class="tab-pill" data-tab-pill></span>
+      {% for key, (label, _) in ranges.items() %}
+      <a href="{{ url_for('admin.overview', range=key) }}" class="tab" role="tab" aria-selected="{{ 'true' if key == range_key else 'false' }}" title="{{ label }}">{{ key|upper if key != 'all' else 'All' }}</a>
+      {% endfor %}
+    </div>
+    <a href="{{ url_for('admin.stream') }}" class="btn btn-primary">{{ icon('play') }}Run simulator</a>
+  </div>
+</div>
+
+{% if not run %}
+<div class="alert alert-warn mt-6">{{ icon('alert') }}<span><strong>No active fraud model.</strong> Transactions cannot be scored until a model is trained. <a class="font-semibold underline" href="{{ url_for('admin.model') }}">Train one now</a>.</span></div>
+{% endif %}
+
+<div data-overview data-range="{{ range_key }}">
+  {# ------------------------------------------------------------- KPIs #}
+  <section class="mt-6 grid gap-4 lg:grid-cols-[1.1fr_1.9fr]" aria-label="Key figures" data-reveal-load>
+    <div class="relative overflow-hidden rounded-3xl bg-forest-900 p-6 text-white sm:p-7">
+      <div class="grain absolute inset-0 opacity-70"></div>
+      <div class="relative">
+        <p class="flex items-center gap-2 text-sm text-white/55">{{ icon('activity') }}Transactions scored</p>
+        <p class="mt-4 font-display text-[4.25rem] leading-none tracking-[-0.02em]" data-kpi="total"><span class="skeleton inline-block h-14 w-32 !bg-white/10"></span></p>
+        <div class="mt-8 grid grid-cols-2 gap-4 border-t border-white/10 pt-5 text-sm">
+          <div><p class="text-white/45">Flagged suspicious</p><p class="num mt-1 text-lg" data-kpi="flagged">—</p></div>
+          <div><p class="text-white/45">Flag rate</p><p class="num mt-1 text-lg" data-kpi="flag_rate">—</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-line bg-line lg:grid-cols-3">
+      {% for key, label, icon_name, tone in [
+        ('auto_approved', 'Auto-approved', 'check-circle', 'text-good'),
+        ('otp_approved', 'Approved after OTP', 'key', 'text-warn'),
+        ('blocked', 'Blocked', 'ban', 'text-bad'),
+        ('pending', 'Awaiting OTP now', 'clock', 'text-ink-muted'),
+        ('blocked_amount', 'Value blocked', 'shield', 'text-ink-muted'),
+        ('avg_detection_ms', 'Avg. detection time', 'zap', 'text-ink-muted')] %}
+      <div class="bg-surface p-5">
+        <p class="kpi-label"><span class="{{ tone }}">{{ icon(icon_name) }}</span>{{ label }}</p>
+        <p class="kpi-value !text-[2rem]" data-kpi="{{ key }}"><span class="skeleton inline-block h-8 w-16"></span></p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------- main chart #}
+  <div class="mt-4 grid gap-4 xl:grid-cols-[1.7fr_1fr]">
+    <section class="card" data-reveal aria-labelledby="volume-title">
+      <div class="card-head">
+        <div><h2 id="volume-title" class="h-section">Decisions over time</h2><p class="caption mt-0.5" data-volume-caption>Scored transactions by outcome</p></div>
+        <div class="tabs" role="tablist" aria-label="Chart or table" data-tabs data-view-toggle="volume">
+          <span class="tab-pill" data-tab-pill></span>
+          <button type="button" class="tab" role="tab" aria-selected="true" data-view="chart">Chart</button>
+          <button type="button" class="tab" role="tab" aria-selected="false" data-view="table">Table</button>
+        </div>
+      </div>
+      <div class="card-pad">
+        <div class="legend mb-4" data-volume-legend></div>
+        <div data-view-panel="volume:chart"><div class="chart-box h-72" data-chart-state="loading"><div class="skeleton absolute inset-0"></div><canvas data-chart="volume" role="img" aria-label="Stacked bar chart of transaction outcomes over time"></canvas></div></div>
+        <div class="table-wrap hidden max-h-72 overflow-y-auto" data-view-panel="volume:table" data-lenis-prevent></div>
+      </div>
+    </section>
+
+    <section class="card" data-reveal aria-labelledby="outcome-title">
+      <div class="card-head"><h2 id="outcome-title" class="h-section">Outcome breakdown</h2></div>
+      <div class="card-pad space-y-5" data-outcomes><div class="skeleton h-9"></div><div class="skeleton h-9"></div><div class="skeleton h-9"></div><div class="skeleton h-9"></div></div>
+    </section>
+  </div>
+
+  <div class="mt-4 grid gap-4 xl:grid-cols-3">
+    <section class="card" data-reveal aria-labelledby="risk-title">
+      <div class="card-head"><div><h2 id="risk-title" class="h-section">Risk score distribution</h2><p class="caption mt-0.5">Transactions per fraud-probability band</p></div></div>
+      <div class="card-pad"><div class="chart-box h-56" data-chart-state="loading"><div class="skeleton absolute inset-0"></div><canvas data-chart="risk" role="img" aria-label="Histogram of fraud probability scores"></canvas></div></div>
+    </section>
+
+    <section class="card" data-reveal aria-labelledby="channel-title">
+      <div class="card-head"><div><h2 id="channel-title" class="h-section">Flag rate by channel</h2><p class="caption mt-0.5">Share of each channel's transactions flagged</p></div></div>
+      <div class="card-pad space-y-4" data-channels><div class="skeleton h-8"></div><div class="skeleton h-8"></div><div class="skeleton h-8"></div><div class="skeleton h-8"></div></div>
+    </section>
+
+    <section class="card" data-reveal aria-labelledby="truth-title">
+      <div class="card-head"><div><h2 id="truth-title" class="h-section">Simulator ground truth</h2><p class="caption mt-0.5">Live predictions vs. the scenario the simulator intended</p></div></div>
+      <div class="card-pad" data-confusion><div class="skeleton h-40"></div></div>
+    </section>
+  </div>
+</div>
+
+{# ---------------------------------------------------------- live + log #}
+<div class="mt-4 grid gap-4 xl:grid-cols-[1.7fr_1fr]">
+  <section class="card overflow-hidden" data-reveal aria-labelledby="live-title">
+    <div class="card-head">
+      <div class="flex items-center gap-3"><h2 id="live-title" class="h-section">Live transactions</h2><span class="badge badge-good badge-dot badge-live">Live</span></div>
+      <a href="{{ url_for('admin.transactions') }}" class="text-[0.8125rem] font-semibold text-forest-600 hover:underline">All transactions</a>
+    </div>
+    <div data-live-feed data-detail-url="{{ url_for('admin.transaction_detail', reference='__REF__') }}">
+      <div class="space-y-3 p-5"><div class="skeleton h-12"></div><div class="skeleton h-12"></div><div class="skeleton h-12"></div></div>
+    </div>
+  </section>
+
+  <section class="card overflow-hidden" data-reveal aria-labelledby="activity-title">
+    <div class="card-head"><h2 id="activity-title" class="h-section">Activity</h2></div>
+    <ul class="divide-list max-h-[26rem] overflow-y-auto" data-activity data-lenis-prevent data-last-id="{{ activity[0].id if activity else 0 }}">
+      {% for log in activity %}
+      <li class="flex gap-3 px-5 py-3.5 sm:px-6">
+        <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full {{ {'success': 'bg-good', 'warning': 'bg-warn', 'danger': 'bg-bad'}.get(log.level, 'bg-info') }}"></span>
+        <div class="min-w-0"><p class="text-sm leading-5">{{ log.detail }}</p><p class="mt-0.5 text-xs text-ink-faint"><time datetime="{{ log.created_at.isoformat() }}Z" data-local="relative">{{ log.created_at.strftime('%d %b %H:%M') }}</time> · {{ log.actor.full_name if log.actor else 'System' }}</p></div>
+      </li>
+      {% else %}
+      <li class="empty" data-activity-empty><div class="empty-icon">{{ icon('activity', 'h-5 w-5') }}</div><h3>No activity yet</h3><p>Flagged, verified and blocked transactions are logged here.</p></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "layouts/auth.html" %}
+{% from "components/ui.html" import field_error %}
+{% block title %}Open an account{% endblock %}
+{% block page_id %}auth{% endblock %}
+
+{% block content %}
+<p class="eyebrow">Simulated banking</p>
+<h1 class="h-page mt-3">Open your account</h1>
+<p class="mt-3 text-ink-muted">You'll get an account number and an opening balance of {{ config.OPENING_BALANCE|money }} to try the fraud-protected payment flow.</p>
+
+<form method="post" class="mt-8 space-y-5" novalidate data-validate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="field {{ 'has-error' if errors.full_name }}">
+    <label class="label" for="full_name">Full name</label>
+    <input class="input" id="full_name" name="full_name" value="{{ form.get('full_name', '') }}" autocomplete="name" required maxlength="120" data-rule="name" placeholder="As on your ID">
+    {{ field_error(errors, 'full_name') }}
+  </div>
+  <div class="field {{ 'has-error' if errors.email }}">
+    <label class="label" for="email">Email</label>
+    <input class="input" id="email" name="email" type="email" value="{{ form.get('email', '') }}" autocomplete="email" required data-rule="email" placeholder="you@example.com">
+    {{ field_error(errors, 'email') }}
+  </div>
+  <div class="grid gap-5 sm:grid-cols-2">
+    <div class="field {{ 'has-error' if errors.phone }}">
+      <label class="label" for="phone">Phone <span class="font-normal text-ink-faint">(optional)</span></label>
+      <input class="input" id="phone" name="phone" type="tel" value="{{ form.get('phone', '') }}" autocomplete="tel" data-rule="phone" placeholder="10-digit mobile">
+      {{ field_error(errors, 'phone') }}
+    </div>
+    <div class="field {{ 'has-error' if errors.home_city }}">
+      <label class="label" for="home_city">Home city</label>
+      <select class="select" id="home_city" name="home_city" required data-rule="required">
+        <option value="">Select city</option>
+        {% for city in cities %}<option value="{{ city }}" {{ 'selected' if form.get('home_city') == city }}>{{ city }}</option>{% endfor %}
+      </select>
+      {{ field_error(errors, 'home_city') }}
+    </div>
+  </div>
+  <div class="field {{ 'has-error' if errors.password }}">
+    <label class="label" for="password">Password</label>
+    <div class="relative">
+      <input class="input pr-11" id="password" name="password" type="password" autocomplete="new-password" required data-rule="password" data-strength="password-strength" placeholder="At least 8 characters">
+      <button type="button" class="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-ink-muted hover:text-ink" data-toggle-password="password" aria-label="Show password">{{ icon('eye') }}</button>
+    </div>
+    <div class="mt-2 flex items-center gap-3" id="password-strength" aria-hidden="true">
+      <div class="meter flex-1"><span class="transition-[width,background-color] duration-300" style="width:0%"></span></div>
+      <span class="caption w-16 text-right" data-strength-label></span>
+    </div>
+    {{ field_error(errors, 'password') }}
+  </div>
+  <div class="field {{ 'has-error' if errors.confirm_password }}">
+    <label class="label" for="confirm_password">Confirm password</label>
+    <input class="input" id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" required data-rule="match" data-match="password" placeholder="Repeat your password">
+    {{ field_error(errors, 'confirm_password') }}
+  </div>
+  <div class="field {{ 'has-error' if errors.terms }}">
+    <label class="flex items-start gap-2.5 text-sm leading-5 text-ink-soft"><input type="checkbox" name="terms" class="checkbox mt-0.5" required data-rule="checked" {{ 'checked' if form.get('terms') }}> I understand this is an academic demonstration and no real money is involved.</label>
+    {{ field_error(errors, 'terms') }}
+  </div>
+  <button type="submit" class="btn btn-primary btn-lg w-full">Create account {{ icon('arrow-right', 'btn-arrow h-4 w-4') }}</button>
+</form>
+
+<p class="mt-8 text-sm text-ink-muted">Already registered? <a class="font-semibold text-forest-600 underline-offset-4 hover:underline" href="{{ url_for('auth.login') }}">Sign in</a></p>
+{% endblock %}
